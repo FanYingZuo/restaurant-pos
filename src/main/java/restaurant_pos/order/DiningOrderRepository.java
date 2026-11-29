@@ -36,4 +36,9 @@ public interface DiningOrderRepository extends JpaRepository<DiningOrder, Long> 
 
     @Query("SELECT COUNT(o) FROM DiningOrder o WHERE o.sessionId = :sessionId AND o.batchNo IS NOT NULL")
     long countFormal(@Param("sessionId") Long sessionId);
+
+    /** 該用餐紀錄最後一次顧客送單的時間（送單間隔以 DB 判斷，S8）；沒有則為 null。 */
+    @Query("SELECT MAX(o.submittedAt) FROM DiningOrder o WHERE o.sessionId = :sessionId "
+            + "AND o.source = restaurant_pos.order.OrderSource.CUSTOMER")
+    java.time.Instant lastCustomerSubmittedAt(@Param("sessionId") Long sessionId);
 }

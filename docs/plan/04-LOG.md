@@ -6,11 +6,11 @@
 ## 目前狀態
 
 - 規格：**規格說明書 v1（2026-11-26）**，四份文件 01-PLAN／02-TODO／03-BOUNDARIES／04-LOG。
-- 實作：**S0～S7 完成。67/107 張卡。全部測試 713/713。**
+- 實作：**S0～S8 完成。70/107 張卡。全部測試 752/752。**
 - 待決：#7（付款方式清單 API 歸屬，使用者已口頭指定歸 7.2，「決定」欄待填）。
   - 已結案：#1（HTTP 狀態對照）、#2（列印重試等待）、#3（建置工具）、#4（套件根名稱 `restaurant_pos`）。
 - 開工前（使用者）：git commit 留起點 → 四份文件放進 `docs/plan/`、舊文件移 `docs/archive/` → 建立 `CLAUDE.md` → 確認 Docker 可執行、JDK 17 可用。
-- 下一張卡：**8.1**（S8 顧客端）。
+- 下一張卡：**9.1**（S9 報表與日結）。
 - 2026-11-29 起使用者授權連續做到前端之前（S11 結束），每階段 commit＋push；步驟 2 計畫不逐張等確認，AI 草擬的決定逐條記在各卡「決定」欄供事後審。
 
 ---
@@ -28,6 +28,31 @@
 ```
 
 ---
+
+## 2026-11-29　卡 8.3 顧客 API（菜單、送單、查看訂單）＋ S8 驗收
+- 做了：GET /api/customer/sessions/{id}/orders（所有正式單含服務員送的，已取消品項標示，不含內部編號、版本、取消原因、價格；過期後仍可查看）；S8 驗收：token 送單後 KDS K1 清單出現品項。顧客菜單沿用 3.8。
+- 動到的程式碼：customer 模組 CustomerService.orders、CustomerController；測試 CustomerOrdersTest（新增）。
+- 決定（AI 草擬）：草稿不出現在顧客查看；資料取自 order 模組 SessionDetailService 唯讀查詢。
+- 待決：無。
+- 測試：本卡 8／8、全部 752／752。
+- 下一步：S9。
+
+## 2026-11-29　卡 8.2 內容雜湊純函式＋顧客送單服務（order 模組）
+- 做了：CustomerOrderHash 純函式（規格範例相符）；CustomerOrderService 依 S8 流程送單；POST /api/customer/sessions/{id}/orders（新建 201、重播 200）。
+- 動到的程式碼：order 模組 CustomerOrderHash、CustomerOrderService（新增）、DiningOrderRepository（加 lastCustomerSubmittedAt 查詢）；customer 模組 CustomerController、CustomerService、CustomerDtos（新增）；測試 CustomerOrderHashTest、CustomerSubmitTest（新增）。
+- 決定（AI 草擬，待使用者審）：「鎖用餐紀錄並重新比對 token 與狀態」的狀態＝使用中，放在冪等之前（所以已結束後重送回 SESSION_NOT_OPEN，過期仍可重播）；待重新結帳（SESSION_PENDING_RECHECKOUT）與結帳中同一步、緊接其後；送單間隔只看「來源顧客」的上次送單時間；30 項以請求的品項筆數計（不是數量加總）；50 張以該用餐紀錄所有正式單計（含服務員的）；備註先去頭尾空白再算雜湊；品項順序屬於內容；數量範圍與選項錯誤在業務步驟才檢查（格式步驟只擋缺欄位）；歷史摘要超過 1000 字截斷。
+- 待決：無。
+- 測試：本卡 22／22（含 6 執行緒同時送同一請求編號）。
+- 下一步：8.3。
+
+## 2026-11-29　卡 8.1 顧客 token 驗證＋驗證用餐紀錄 API
+- 做了：table 模組 TableSessionService 新增 verifyCustomerToken、lockAndVerifyCustomerToken（常數時間比對；缺、長度不符、不存在、不符一律 SESSION_TOKEN_INVALID）；GET /api/customer/sessions/{id}（狀態、桌號、到期時間、是否過期、可點餐、服務費開關）。
+- 動到的程式碼：src/main/java/restaurant_pos/table/TableSessionService.java（修改：新增兩個對外方法）；customer 模組 CustomerController、CustomerService、CustomerDtos（新增）；測試 CustomerTestBase、CustomerVerifyTest（新增）。
+- 決定（AI 草擬）：token 存在 table 模組，驗證方法只能放 table 並對外開放（§4.1 跨模組只透過 Service）——這是修改他模組，記錄供使用者審；token 長度固定 43 字元；不存在時也做一次固定長度比對，讓耗時相近。
+- 待決：無。
+- 保密：token 不進回應、日誌、斷言訊息；測試只從 DB 讀出放標頭。
+- 測試：本卡 9／9。
+- 下一步：8.2。
 
 ## 2026-11-29　卡 7.10 S7 驗收
 - 做了：S7AcceptanceTest 走完開桌→出單→結帳→部分付款→付清→收據→作廢（占桌重開）→重新結帳付清；全部測試通過。

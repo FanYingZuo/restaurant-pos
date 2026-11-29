@@ -212,6 +212,40 @@ public class TableSessionService {
         return result;
     }
 
+    // ---- 顧客 token 驗證（S8 卡 8.1，供 customer、order 模組使用） ----
+
+    /** token 為 32 位元組的網址安全 base64（無補位）＝ 43 字元。 */
+    private static final int TOKEN_LENGTH = 43;
+
+    /**
+     * 驗證顧客 token。缺 token 或長度不符、用餐紀錄不存在、token 不符，一律回<b>完全相同</b>的
+     * SESSION_TOKEN_INVALID；常數時間比對；驗證本身不檢查狀態與過期。
+     */
+    @Transactional(readOnly = true)
+    public SessionView verifyCustomerToken(long sessionId, String token) {
+        return SessionView.of(checkToken(sessions.findById(sessionId), token));
+    }
+
+    /** 鎖定用餐紀錄並重新比對顧客 token（顧客送單用）。錯誤同 {@link #verifyCustomerToken}。 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public SessionView lockAndVerifyCustomerToken(long sessionId, String token) {
+        return SessionView.of(checkToken(sessions.lockById(sessionId), token));
+    }
+
+    private static TableSession checkToken(java.util.Optional<TableSession> found, String token) {
+        boolean formatOk = token != null && token.length() == TOKEN_LENGTH;
+        // 不存在時也與一個固定長度字串比對，讓兩種情況花費相近的時間
+        String expected = found.map(TableSession::getToken).orElse("x".repeat(TOKEN_LENGTH));
+        String given = formatOk ? token : "y".repeat(TOKEN_LENGTH);
+        boolean equal = java.security.MessageDigest.isEqual(
+                expected.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                given.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (!formatOk || found.isEmpty() || !equal) {
+            throw new ApiException(ErrorCode.SESSION_TOKEN_INVALID);
+        }
+        return found.get();
+    }
+
     // ---- 供其他模組使用（呼叫者必須已在交易中；以下方法都要求既有交易） ----
 
     /** 依編號查詢並鎖定用餐紀錄。不存在回 SESSION_NOT_FOUND。 */
