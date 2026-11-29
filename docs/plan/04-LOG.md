@@ -6,11 +6,11 @@
 ## 目前狀態
 
 - 規格：**規格說明書 v1（2026-11-26）**，四份文件 01-PLAN／02-TODO／03-BOUNDARIES／04-LOG。
-- 實作：**S0～S9 完成；S10 的 10.1、10.2 完成，10.3 待使用者手動驗收（docs/acceptance-s10.md）。76/107 張卡。全部測試 785/785。**
+- 實作：**S0～S9、S11 完成；S10 的 10.1、10.2 完成，10.3 待使用者手動驗收（docs/acceptance-s10.md）。83/107 張卡（後端只差 10.3）。全部測試 810/810。**
 - 待決：#7（付款方式清單 API 歸屬，使用者已口頭指定歸 7.2，「決定」欄待填）。
   - 已結案：#1（HTTP 狀態對照）、#2（列印重試等待）、#3（建置工具）、#4（套件根名稱 `restaurant_pos`）。
 - 開工前（使用者）：git commit 留起點 → 四份文件放進 `docs/plan/`、舊文件移 `docs/archive/` → 建立 `CLAUDE.md` → 確認 Docker 可執行、JDK 17 可用。
-- 下一張卡：**10.3**（使用者手動走 Swagger 清單並回「好」）；依使用者授權先繼續 **11.1**（S11 列印）。
+- 下一張卡：**10.3**（使用者手動走 Swagger 清單並回「好」）；之後 **12.1**（S12 前端骨架）。授權範圍到前端之前為止，S12 起等使用者指示。
 - 2026-11-29 起使用者授權連續做到前端之前（S11 結束），每階段 commit＋push；步驟 2 計畫不逐張等確認，AI 草擬的決定逐條記在各卡「決定」欄供事後審。
 
 ---
@@ -28,6 +28,63 @@
 ```
 
 ---
+
+## 2026-11-29　卡 11.7 S11 驗收
+- 做了：S11AcceptanceTest：依 S10 流程（開桌、批次 2 小菜、批次 3 取消、結帳付清）產生 QR 單、K1／K2 廚房單、取消單、收據，經列印工作者後全部已列印；假列印設為失敗後重印收據，第一次失敗、5 秒後重試成功。確認 S11 只新增檔案，第一部分業務程式未修改（唯一修改為 src/test/resources/application.properties 停用排程）。
+- 動到的程式碼：src/test/java/restaurant_pos/print/S11AcceptanceTest.java（新增）。
+- 決定：S10 的 EndToEndTest 是已確認測試，不修改；S11 驗收另寫一個類別走相同流程。
+- 待決：無。
+- 測試：本卡 1／1、全部 810／810。
+- 下一步：使用者驗收 10.3；S12 等指示。
+
+## 2026-11-29　卡 11.6 列印問題 API、重印 API
+- 做了：GET /api/pos/print/problems（失敗＋等待超過 30 秒仍未列印，不回內容）；POST /api/pos/print/jobs/{id}/reprint（新工作、原工作保留、內容相同）；POST /api/pos/sessions/{id}/reprint-qr（不換 token，非使用中 SESSION_NOT_OPEN）；POST /api/pos/checkouts/{id}/reprint-receipt（以收據純函式重新產生）。
+- 動到的程式碼：shared/print PrintJobService、PrintController；table 模組 TablePrintService、TablePrintController；checkout 模組 CheckoutPrintService（皆新增）；測試 PrintWorkerAndApiTest（新增，與 11.4 共用）。
+- 決定（AI 草擬）：「等待超過 30 秒」以建立時間計；重印工作來源為 REPRINT；重印收據不限帳單狀態（合約只列 404）；列印問題依 id 排序。
+- 待決：無。
+- 測試：本卡 7／7。
+- 下一步：11.7。
+
+## 2026-11-29　卡 11.5 PrintPort 檔案實作
+- 做了：FilePrintPort 寫入 logback 記錄器 restaurant_pos.print.file（logs/print.log，依日與 50 MB 輪替、附時間），每筆附類型與目標，token 遮蔽為 #t=****。
+- 動到的程式碼：shared/print PrintPort、FilePrintPort（新增）；測試 QrTicketAndFilePortTest（新增，與 11.2 共用）、support/FakePrintPort（新增，@Primary 記憶體假列印，可設前 N 次失敗）。
+- 決定（AI 草擬）：遮蔽規則為「#t= 之後到空白為止」全部換成 ****；錯誤摘要也先遮蔽再存。
+- 待決：無。
+- 保密：print.log 與錯誤摘要不含 token；print_job.content 存完整內容；測試對內容只做遮蔽後比對或布林判斷。
+- 測試：本卡 2／2。
+- 下一步：11.6。
+
+## 2026-11-29　卡 11.4 列印工作者與重試
+- 做了：PrintWorker.runOnce（待列印且到時間、依 id 順序；成功已列印；失敗次數 +1、記摘要、等待 5／15／30／60 秒；滿 print.retry.max 次標失敗；不擋後面工作）；PrintWorkerScheduler 依 print.poll.seconds 於上一輪結束後排下一輪。
+- 動到的程式碼：shared/print PrintWorker、PrintWorkerScheduler（新增）；src/test/resources/application.properties（加 restaurantpos.print.worker.enabled=false）；測試 PrintWorkerAndApiTest。
+- 決定（AI 草擬，待使用者審）：新增設定鍵 restaurantpos.print.worker.enabled（環境設定，預設 true，只供測試停用排程以「手動觸發」，01-PLAN S11「測試」）——規格沒列此鍵，記錄供審；嘗試上限設定小於 5 時等待表照用，超過 4 次失敗用 60 秒。
+- 待決：無。
+- 測試：本卡 4／4。
+- 下一步：11.5。
+
+## 2026-11-29　卡 11.3 列印監聽器（五種事件）
+- 做了：提交前（BEFORE_COMMIT）監聽器：用餐開始 → QR 單（table 模組 TablePrintService）；訂單送出 → 依站別廚房單、品項修改 → 修改單、品項取消 → 取消單（order 模組 OrderPrintListener，用 5.10 TicketFormatter）；結帳完成 → 收據（checkout 模組 CheckoutPrintService，用 7.9 收據文字）。
+- 動到的程式碼：上述三個新檔；測試 PrintListenerTest（新增）。
+- 決定（AI 草擬）：監聽器放在發佈事件的模組（§4.7「監聽器可放接收者模組」，shared 不能依賴業務模組）；QR 單與收據目標 RECEIPT、廚房類為站別；related_id：QR＝用餐紀錄、廚房／修改／取消＝訂單、收據＝帳單；廚房單表頭時間＝送出時間、修改單＝修改當下、取消單＝取消時間（台北 HH:mm）；取消整單每項一張取消單。
+- 待決：無。
+- 測試：本卡 10／10（含監聽器失敗整筆回滾、內容建立時固定）。
+- 下一步：11.4。
+
+## 2026-11-29　卡 11.2 QR 單內容純函式
+- 做了：table 模組 QrTicketFormatter：分隔線、桌號、帳單號、開桌時間（台北到分鐘，由呼叫端格式化）、提示、最後一行為網址。
+- 動到的程式碼：src/main/java/restaurant_pos/table/QrTicketFormatter.java（新增）；測試 QrTicketAndFilePortTest。
+- 決定（AI 草擬）：版面見類別註解；時間格式 yyyy-MM-dd HH:mm。
+- 待決：無。
+- 測試：本卡 1／1。
+- 下一步：11.3。
+
+## 2026-11-29　卡 11.1 print_job 遷移檔與實體
+- 做了：V12 建 print_job（類型、目標、內容 TEXT、狀態、嘗試次數、下次嘗試時間、最後錯誤、來源、相關編號、建立與列印時間）；PrintJob 實體、PrintEnums、PrintJobRepository。
+- 動到的程式碼：src/main/resources/db/migration/V12__print_job.sql；shared/print PrintJob、PrintEnums、PrintJobRepository（新增）。
+- 決定（AI 草擬）：新建工作的下次嘗試時間＝建立時間；索引（status, next_attempt_at）；實體 toString 與 DTO 都不含內容。
+- 待決：無。
+- 測試：併入 11.3、11.6 的測試。
+- 下一步：11.2。
 
 ## 2026-11-29　卡 10.3 Swagger 手動驗收清單（文件卡，驗收待使用者）
 - 做了：新增 docs/acceptance-s10.md：事前準備（步驟 1～4）、步驟 5～12 的 Swagger 操作與預期、第一部分驗收勾選。卡 10.3 **未打勾**，等使用者手動走完並回「好」。
