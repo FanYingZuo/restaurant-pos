@@ -6,11 +6,11 @@
 ## 目前狀態
 
 - 規格：**規格說明書 v1（2026-11-26）**，四份文件 01-PLAN／02-TODO／03-BOUNDARIES／04-LOG。
-- 實作：**S0～S8 完成。70/107 張卡。全部測試 752/752。**
+- 實作：**S0～S9 完成。74/107 張卡。全部測試 784/784。**
 - 待決：#7（付款方式清單 API 歸屬，使用者已口頭指定歸 7.2，「決定」欄待填）。
   - 已結案：#1（HTTP 狀態對照）、#2（列印重試等待）、#3（建置工具）、#4（套件根名稱 `restaurant_pos`）。
 - 開工前（使用者）：git commit 留起點 → 四份文件放進 `docs/plan/`、舊文件移 `docs/archive/` → 建立 `CLAUDE.md` → 確認 Docker 可執行、JDK 17 可用。
-- 下一張卡：**9.1**（S9 報表與日結）。
+- 下一張卡：**10.1**（S10 端到端驗收）。
 - 2026-11-29 起使用者授權連續做到前端之前（S11 結束），每階段 commit＋push；步驟 2 計畫不逐張等確認，AI 草擬的決定逐條記在各卡「決定」欄供事後審。
 
 ---
@@ -28,6 +28,38 @@
 ```
 
 ---
+
+## 2026-11-29　卡 9.4 工時報表 ＋ S9 驗收
+- 做了：GET /api/pos/reports/work-hours：依日／週（週一起）／月分組、可依員工篩選；只計完整班次（每班次分鐘捨去後加總，SQL 聚合到員工×營業日）；已更正標示；異常清單（上班未打卡、下班未打卡）；停用員工名稱仍顯示。S0～S9 全部測試通過。
+- 動到的程式碼：report 模組 ReportRules.periodOf、ReportQueries、ReportService.workHours、ReportController；測試 DayCloseAndWorkHoursTest（新增，與 9.3 共用）。
+- 決定（AI 草擬）：期間起訖裁切到查詢範圍；只列有資料的期間（不補空期間）；員工列依員工編號排序；「下班未打卡」＝開著且班次營業日早於今天（與 S2 一致），今天上班中不列為異常；範圍上限沿用 92 個營業日；名稱經 staff 模組 EmployeeNames 批次取得。
+- 待決：無。
+- 測試：本卡 7／7、全部 784／784。
+- 下一步：S10。
+
+## 2026-11-29　卡 9.3 日結預覽與存檔
+- 做了：V11 建 day_close；GET /api/pos/reports/day-close/preview（免 PIN）、POST /api/pos/reports/day-close（PIN，201）；預覽與存檔共用 ReportRules.dayClose。
+- 動到的程式碼：src/main/resources/db/migration/V11__day_close.sql；report 模組 DayClose、DayCloseRepository、ReportService.preview／save；測試 DayCloseAndWorkHoursTest。
+- 決定（AI 草擬）：現金入帳＝該營業日（帳單營業日）已完成帳單的成功 CASH 付款入帳金額；備用金、實點必須是 ≥ 0 的整數；存檔順序為格式（含 PIN 格式）→ 未來日期 → 驗 PIN；同一天多筆，以 id 最大者為最新（合約沒有查詢日結紀錄的 API）。
+- 待決：無。
+- 測試：本卡 8／8。
+- 下一步：9.4。
+
+## 2026-11-29　卡 9.2 今日總覽
+- 做了：GET /api/pos/reports/today：今日營業額、使用中桌數、上班中人數，即時查詢不快取。
+- 動到的程式碼：report 模組 ReportQueries、ReportService.today、ReportController；測試 RevenueAndTodayTest（新增，與 9.1 共用）。
+- 決定（AI 草擬）：使用中桌數＝占用桌位的使用中用餐紀錄數（不占桌的待重新結帳不算）；上班中人數＝有開著且營業日不早於今天之班次的員工數。
+- 待決：無。
+- 測試：本卡 3／3。
+- 下一步：9.3。
+
+## 2026-11-29　卡 9.1 日期範圍驗證＋營業額報表
+- 做了：ReportRules.checkRange（起訖都含、相差 91 天可以 92 天不行）；GET /api/pos/reports/revenue 逐日（沒資料補 0）＋合計列，聚合以 SQL 完成。
+- 動到的程式碼：report 模組 ReportRules、ReportQueries、ReportDtos、ReportService、ReportController（新增）；測試 ReportRulesTest、ReportTestBase、RevenueAndTodayTest（新增）。
+- 決定（AI 草擬，待使用者審）：report 以 JdbcTemplate 唯讀 SQL 直接讀 checkout、payment、table_session、order_item、work_shift 等表（§4.1 report 對這些模組只讀，不經其實體）；桌數＝已完成帳單數、人數＝其用餐紀錄人數加總、營業額＝已完成帳單總額、服務費＝其費用列加總，作廢／放棄／退回皆依帳單營業日；取消品項數＝正式單已取消品項筆數（依用餐紀錄營業日）。
+- 待決：無。
+- 測試：本卡 14／14（含純函式 8）。
+- 下一步：9.2。
 
 ## 2026-11-29　卡 8.3 顧客 API（菜單、送單、查看訂單）＋ S8 驗收
 - 做了：GET /api/customer/sessions/{id}/orders（所有正式單含服務員送的，已取消品項標示，不含內部編號、版本、取消原因、價格；過期後仍可查看）；S8 驗收：token 送單後 KDS K1 清單出現品項。顧客菜單沿用 3.8。
