@@ -6,11 +6,12 @@
 ## 目前狀態
 
 - 規格：**規格說明書 v1（2026-11-26）**，四份文件 01-PLAN／02-TODO／03-BOUNDARIES／04-LOG。
-- 實作：**S0～S6 完成，S7 進行中（卡 7.1 完成）。58/107 張卡。全部測試 620/620。**
-- 待決：無。
+- 實作：**S0～S7 完成。67/107 張卡。全部測試 713/713。**
+- 待決：#7（付款方式清單 API 歸屬，使用者已口頭指定歸 7.2，「決定」欄待填）。
   - 已結案：#1（HTTP 狀態對照）、#2（列印重試等待）、#3（建置工具）、#4（套件根名稱 `restaurant_pos`）。
 - 開工前（使用者）：git commit 留起點 → 四份文件放進 `docs/plan/`、舊文件移 `docs/archive/` → 建立 `CLAUDE.md` → 確認 Docker 可執行、JDK 17 可用。
-- 下一張卡：**7.2**（S7 結帳與付款）。
+- 下一張卡：**8.1**（S8 顧客端）。
+- 2026-11-29 起使用者授權連續做到前端之前（S11 結束），每階段 commit＋push；步驟 2 計畫不逐張等確認，AI 草擬的決定逐條記在各卡「決定」欄供事後審。
 
 ---
 
@@ -27,6 +28,87 @@
 ```
 
 ---
+
+## 2026-11-29　卡 7.10 S7 驗收
+- 做了：S7AcceptanceTest 走完開桌→出單→結帳→部分付款→付清→收據→作廢（占桌重開）→重新結帳付清；全部測試通過。
+- 動到的程式碼：src/test/.../checkout/S7AcceptanceTest.java（新增）。
+- 決定：無。
+- 待決：無。
+- 測試：本卡 1／1、全部 713／713。
+- 下一步：S8。
+
+## 2026-11-29　卡 7.9 收據純函式＋收據預覽 API
+- 做了：ReceiptFormatter 純函式（店名、桌號帳單號、結帳時間、品項與選項、小計、服務費含費率、總計、成功付款與找零）；GET /api/pos/checkouts/{id}/receipt。
+- 動到的程式碼：checkout 模組 ReceiptFormatter（新增）、CheckoutService.receipt、CheckoutController；測試 ReceiptTest（新增）。
+- 決定（AI 草擬，待使用者審）：收據文字版面見 ReceiptFormatter 註解；選項文字「名稱 x數量」，加價 > 0 時接「 +加價」；費率以百分比顯示；未完成時省略「結帳時間」行與付款區塊；付款區塊只列成功付款；付款方式名稱取 payment_method.name；時間格式 yyyy-MM-dd HH:mm（台北）。
+- 待決：無。
+- 測試：本卡 10／10。
+- 下一步：7.10。
+
+## 2026-11-29　卡 7.8 待重新結帳的限制＋結束不收費
+- 做了：POST /api/pos/sessions/{id}/close-without-payment（PIN＋理由＋稽核 SESSION_CLOSED_WITHOUT_PAYMENT，狀態改已取消並發佈用餐取消）；驗證待重新結帳不能點餐、送單、改品項、改人數、改服務費（S4／S5 既有檢查已涵蓋，未改 table、order 模組）。
+- 動到的程式碼：CheckoutService.closeWithoutPayment、CheckoutController；測試 VoidAndRecheckoutTest（新增，與 7.7 共用）。
+- 決定（AI 草擬）：順序為格式 → 鎖用餐紀錄 → 不是「使用中且待重新結帳」回 SESSION_NOT_OPEN → 有結帳中帳單回 CHECKOUT_IN_PROGRESS → 驗 PIN；稽核前值 OPEN、後值 CANCELLED。
+- 待決：無。
+- 測試：本卡 7／7（同檔共 19）。
+- 下一步：7.9。
+
+## 2026-11-29　卡 7.7 作廢（PIN）
+- 做了：POST /api/pos/checkouts/{id}/void：已完成且今天營業日 → 驗 PIN 與理由 → 用餐紀錄重開（S4 兩種重開）→ 每筆成功付款呼叫處理器作廢（任一失敗 VOID_FAILED 整筆回滾）→ 帳單與付款已作廢 → 發佈 CheckoutVoidedEvent。
+- 動到的程式碼：CheckoutService.voidCheckout、CheckoutVoidedEvent（新增）、CheckoutController；測試 VoidAndRecheckoutTest。
+- 決定（AI 草擬）：「今天營業日」比對帳單建立時寫入的 business_date；作廢理由與員工存在 checkout.void_reason／voided_by_employee（§4.5 稽核清單沒列作廢，所以不寫稽核）；為守鎖順序（用餐紀錄 → 桌位 → 帳單 → 付款），先重開（鎖桌位）再作廢付款，失敗時整筆回滾。
+- 待決：無。
+- 測試：本卡 12／12。
+- 下一步：7.8。
+
+## 2026-11-29　卡 7.6 放棄結帳
+- 做了：POST /api/pos/checkouts/{id}/abandon：有成功付款回 CHECKOUT_HAS_PAYMENTS；帳單已放棄、明細保留、清除結帳旗標、稽核 CHECKOUT_ABANDONED。
+- 動到的程式碼：CheckoutService.abandon、CheckoutController；測試 RefundAndAbandonTest（新增，與 7.5 共用）。
+- 決定（AI 草擬）：只有失敗付款時可放棄；稽核不帶員工（不需 PIN）。
+- 待決：無。
+- 測試：本卡 6／6（同檔共 16）。
+- 下一步：7.7。
+
+## 2026-11-29　卡 7.5 退回付款（PIN）
+- 做了：POST /api/pos/checkouts/{id}/payments/{paymentId}/refund：帳單結帳中、付款成功 → 驗 PIN 與理由 → 處理器作廢（失敗 VOID_FAILED 整筆回滾）→ 付款已退回、已付與找零由成功付款重算 → 稽核 PAYMENT_REFUNDED。
+- 動到的程式碼：CheckoutService.refund、PaymentProcessorRegistry.find（新增方法）、CheckoutController；測試 RefundAndAbandonTest。
+- 決定（AI 草擬）：付款不存在或不屬於該帳單回 NOT_FOUND（合約所列）；退回與作廢不檢查付款方式是否仍啟用（只要有處理器）；理由與員工存在 payment.refund_reason／refunded_by_employee 並寫稽核。
+- 待決：無。
+- 測試：本卡 10／10。
+- 下一步：7.6。
+
+## 2026-11-29　卡 7.4 付款
+- 做了：V10 建 payment（同帳單付款鍵唯一）；POST /api/pos/checkouts/{id}/payments：冪等 → 結帳中 → 付款方式 → 實收 → 待處理付款 → 處理器 → 失敗提交後回 PAYMENT_FAILED／成功入帳找零、付足完成帳單、結束用餐紀錄、發佈 CheckoutCompletedEvent。
+- 動到的程式碼：src/main/resources/db/migration/V10__payment.sql；checkout 模組 Payment、PaymentStatus、PaymentRepository、CheckoutCompletedEvent（新增）、CheckoutService.pay、CheckoutController；測試 PayTest、support/FakePaymentProcessor、support/CheckoutEventProbe（新增）。
+- 決定（AI 草擬）：冪等「同內容」＝付款方式代碼＋實收相同；付款鍵、付款方式、實收缺漏為 VALIDATION_ERROR（格式），實收 ≤ 0 或有小數為 PAYMENT_AMOUNT_INVALID 放在付款方式檢查之後（照合約流程），100.0 視為整數；同時付款以用餐紀錄鎖序列化，帳單與付款不另加悲觀鎖；測試用付款處理器 FAKE 只在 src/test。
+- 待決：無。
+- 測試：本卡 14／14（含 6 執行緒同時付足額）。
+- 下一步：7.5。
+
+## 2026-11-29　卡 7.3 開始結帳
+- 做了：V9 建 checkout、checkout_line、checkout_charge；POST /api/pos/sessions/{id}/checkout：鎖用餐紀錄 → 已有結帳中直接回 200 → 使用中 → 草稿有品項 UNSENT_ITEMS_EXIST → 無未取消正式單品項 NOTHING_TO_CHECKOUT → 建帳單（含未完成品項）與服務費 → 結帳旗標 → 201。
+- 動到的程式碼：src/main/resources/db/migration/V9__checkout.sql；checkout 模組 Checkout、CheckoutStatus、CheckoutLine、CheckoutCharge、各 Repository、CheckoutDtos、CheckoutService、CheckoutController（新增）；測試 CheckoutTestBase、StartCheckoutTest（新增）。
+- 決定（AI 草擬）：有效帳單唯一以 active_session_id 唯一索引實作（放棄、作廢清為 NULL）；帳單存 business_date（建立時營業日）、小計、折扣、總額，已付／找零／未付不存而由成功付款計算；明細快照名稱、數量、單價、小計，回應的品項狀態與選項取自目前的訂單品項（經 order 模組 SessionDetailService 唯讀查詢）；服務費關閉時不建費用列；§4.3 列為「後補」的帳單 Session 索引、付款方式索引未建立。
+- 待決：無。
+- 測試：本卡 13／13。
+- 下一步：7.4。
+
+## 2026-11-27　卡 7.2 付款方式表、處理器介面、現金處理器
+- 做了：V8 建 payment_method（種子 CASH）；付款處理器介面（付款、確認、作廢）、現金處理器、依代碼註冊的註冊表；付款方式清單 API（待決 #7，使用者指定併入本卡）；測試 17 個。
+- 動到的程式碼：src/main/resources/db/migration/V8__payment_method.sql；checkout 模組 PaymentMethod、PaymentMethodRepository、PaymentMethodDtos、PaymentMethodController、PaymentProcessor、CashPaymentProcessor、PaymentProcessorRegistry（皆新增）；src/test/.../checkout/PaymentMethodTest.java（新增）。
+- 決定（規格沒寫、AI 草擬，待使用者審）：欄位 id、code(16)、name(20)、enabled、display_order，代碼唯一；處理器方法 pay(paymentId, unpaid, received)、confirm、voidPayment；停用、不存在、空白、沒處理器一律回 PAYMENT_METHOD_DISABLED，代碼比對區分大小寫；同代碼兩個處理器啟動失敗。
+- 待決：#7（使用者已口頭指定歸 7.2，「決定」欄待使用者填）。
+- 測試：本卡 17／17、全部 637／637。
+- 下一步：卡 7.3。
+
+## 2026-11-27　卡 7.2 計畫確認與測試數查證
+- 做了：確認 7.2 計畫；查證測試數 607→620 差 3 的原因。
+- 動到的程式碼：無（文件）。
+- 決定（使用者回覆）：V8 只建 payment_method，帳單與付款表由 7.3、7.4 各自新增；付款方式「停用、不存在、沒處理器」一律回 PAYMENT_METHOD_DISABLED（合約已列 VALIDATION_ERROR，仍選此碼，理由是流程順序與不洩漏存在性差異）。
+- 待決：#7 合約的 GET /api/pos/payment-methods 在 02-TODO 沒有任何卡負責。建議選項：歸 7.2 一起做。使用者回覆為歸 7.2，「決定」欄待使用者確認。
+- 查證結果：S6 LOG 的 607 是記錯，實際 S6 結束為 604（620−16）；7.1 新增 16 個，沒有測試遺失、沒有 @Disabled；重跑全部 620／620、0 失敗、0 略過。
+- 測試：全部 620／620。
+- 下一步：卡 7.2 步驟 3。
 
 ## 2026-11-27　卡 7.1 金額、服務費、快速金額純函式
 - 做了：新增 BillAmounts 純函式（服務費 HALF_UP、金額彙總、現金入帳與找零、未付、快速金額）與 16 個單元測試。
