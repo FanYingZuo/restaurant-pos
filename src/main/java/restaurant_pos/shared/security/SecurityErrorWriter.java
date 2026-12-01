@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import restaurant_pos.shared.error.ErrorCode;
 import restaurant_pos.shared.error.ErrorResponse;
+import restaurant_pos.shared.trace.RequestIdFilter;
 
 /** 在過濾器層（Controller 之外）寫出與全域處理器相同格式的錯誤回應。 */
 @Component
@@ -23,6 +24,7 @@ public class SecurityErrorWriter {
     }
 
     public void write(HttpServletResponse response, ErrorCode code) throws IOException {
+        RequestIdFilter.recordError(code);
         response.setStatus(code.status().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());

@@ -22,3 +22,7 @@ logs/
 data/
 images/
 print/
+
+# Frontend
+node_modules/
+frontend/dist/

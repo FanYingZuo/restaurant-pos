@@ -90,3 +90,43 @@ mvn test
 - `logs/pos.log`：應用程式日誌，依日輪替，單檔超過 50 MB 也輪替，保存 90 天。
 - `logs/print.log`：列印檔案輸出（S11），輪替規則相同。
 - 日誌只記識別碼，不記 PIN、憑證、配對碼、token、密鑰（03-BOUNDARIES §3）。
+
+### 用追蹤編號查日誌
+
+每個 `/api` 回應都有 `X-Request-Id` 標頭（瀏覽器開發者工具的「網路」分頁看得到）。主控台與 `pos.log` 每行第三欄的方括號就是它，沒有請求的日誌顯示 `[-]`。每個請求結束時有一行摘要：方法、路徑、狀態碼、錯誤碼（沒有為 `-`）、耗時、裝置編號。
+
+PowerShell，把 `<編號>` 換成要查的值（在專案根目錄執行）：
+
+```powershell
+Select-String -Path logs\pos.log -SimpleMatch "[<編號>]"
+```
+
+輪替後的舊日誌是 `.gz` 壓縮檔，用 Git Bash 查：
+
+```bash
+zgrep -F "[<編號>]" logs/pos.*.log.gz
+```
+
+- 追蹤編號與下單、付款的冪等鍵（`requestId`、`paymentKey`）無關；同一筆操作重送時追蹤編號每次不同。
+- 用戶端自帶的值不合格式（1～64 字英數字、底線、連字號）時，後端改用自己產生的值。
+- 編號由用戶端提供，不保證唯一；查到多筆時再比對時間與裝置編號。
+- 不涵蓋 `print.log`、背景列印與 WebSocket。
+
+## 7 前端（開發環境）
+
+需要 Node.js 與 npm。以下指令都在 `frontend/` 執行。
+
+```
+npm install        # 第一次或 package.json 有變動時
+npm run dev        # 開發伺服器
+npm test           # Vitest
+npm run typecheck  # 型別檢查
+npm run build      # 型別檢查＋打包到 frontend/dist/
+```
+
+- 網址（預設連接埠 5173，以啟動時主控台顯示的為準）：POS <http://localhost:5173/pos/>、廚房 <http://localhost:5173/kds/>、顧客 <http://localhost:5173/customer/>。
+- 開發伺服器把 `/api` 與 `/ws` 轉送到 `127.0.0.1:8080`。**8080 必須是本系統的後端**；若被其他程式佔用，請求會送到那個程式。
+- 後端用其他埠號時，啟動前端前設定環境變數 `POS_DEV_BACKEND`（只接受本機 http 網址）。PowerShell：`$env:POS_DEV_BACKEND = "http://127.0.0.1:18080"`；後端以 `SERVER_PORT=18080` 啟動。
+- 裝置配對：未配對時 POS 與廚房會自動到 `/pos/pair`、`/kds/pair`。憑證存在瀏覽器的本機儲存（POS、廚房分開）；清除網站資料後需重新配對。
+- 開發伺服器預設只開放本機。要用平板或手機測試時用 `npm run dev -- --host`，並把後端的 `POS_BASE_URL` 設為裝置連得到的前端網址（QR 網址與 WebSocket 來源用它）。開放後同一區域網路的裝置都連得到系統，測完請關閉。
+- 前端原始碼資料夾不要命名為 `print`、`data`、`images`、`logs`（`.gitignore` 會忽略任何位置的同名資料夾）。

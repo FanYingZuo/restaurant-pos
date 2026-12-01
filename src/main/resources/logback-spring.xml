@@ -2,7 +2,7 @@
 <!-- 日誌：pos.log、print.log 依日輪替，單檔超過 50 MB 也輪替；應用程式日誌保存 90 天（01-PLAN §4.12）。 -->
 <configuration>
     <property name="LOG_DIR" value="${POS_LOG_DIR:-logs}"/>
-    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX,UTC} %-5level [%thread] %logger{36} - %msg%n"/>
+    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX,UTC} %-5level [%X{requestId:--}] [%thread] %logger{36} - %msg%n"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>

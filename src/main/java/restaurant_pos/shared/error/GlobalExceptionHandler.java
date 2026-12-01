@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import restaurant_pos.shared.trace.RequestIdFilter;
 
 /**
  * 全域錯誤處理（§4.8）：業務錯誤轉成錯誤碼；框架錯誤對應 VALIDATION_ERROR／NOT_FOUND／405／415；
@@ -41,6 +42,7 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ErrorResponse> respond(ErrorCode code) {
+        RequestIdFilter.recordError(code);
         return ResponseEntity.status(code.status()).body(ErrorResponse.of(code, clock.instant()));
     }
 
