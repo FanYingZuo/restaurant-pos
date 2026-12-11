@@ -10,7 +10,7 @@ export function createRequestKey(): string {
 }
 
 /** 無法確定後端是否已處理時回 true；只有後端明確拒絕才回 false。 */
-function outcomeUnknown(error: unknown): boolean {
+export function outcomeUnknown(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.kind !== 'server' || error.code === null) {
     return true
   }
