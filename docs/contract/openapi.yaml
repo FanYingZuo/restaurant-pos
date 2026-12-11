@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: 餐廳 QR 點餐＋POS 系統 API 合約
-  version: 1.1.0
+  version: 1.2.0
   description: |
-    **狀態：已凍結 1.1.0（1.0.0 於卡 1.7 確認；1.1.0 加入追蹤編號，使用者 2026-12-01 同意）。變更需使用者同意並更新版本。** 規格來源：docs/plan/01-PLAN.md；本檔由 docs/contract/fragments/*.yaml 以 merge.sh 合併產生，請改片段檔，不要直接改本檔。
+    **狀態：已凍結 1.2.0（1.0.0 於卡 1.7 確認；1.1.0 加入追蹤編號，使用者 2026-12-01 同意；1.2.0 取消品項／整單／開桌與服務費開關改免 PIN，使用者 2026-12-02 同意）。變更需使用者同意並更新版本。** 規格來源：docs/plan/01-PLAN.md；本檔由 docs/contract/fragments/*.yaml 以 merge.sh 合併產生，請改片段檔，不要直接改本檔。
 
     ## 通則（01-PLAN §4.4、§4.5、§4.8）
     - JSON、欄位駝峰；成功直接回物件或陣列，不包外層；null 照樣輸出；ID 為數字；帳單號為三位數補零字串（如 "001"）。
@@ -799,8 +799,8 @@ paths:
     put:
       tags: [table]
       operationId: setServiceCharge
-      summary: 服務費開關（PIN，寫稽核）
-      description: 條件同修改人數。依 §4.4「狀態檢查之後才驗 PIN」，避免用錯 PIN 探測資料狀態。
+      summary: 服務費開關（免 PIN，寫稽核）
+      description: 條件同修改人數。免 PIN；值有變時寫稽核（只記裝置）。
       parameters:
         - {name: sessionId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
@@ -809,11 +809,9 @@ paths:
       responses:
         '200': {description: 已更新, content: {application/json: {schema: {$ref: '#/components/schemas/SessionSummary'}}}}
         '400': {$ref: '#/components/responses/E400'}
-        '403': {$ref: '#/components/responses/E403'}
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
-        '429': {$ref: '#/components/responses/E429'}
-      x-error-codes: {400: [VALIDATION_ERROR], 403: [INVALID_PIN], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS], 429: [PIN_LOCKED]}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS]}
   /api/pos/sessions/{sessionId}:
     get:
       tags: [order]
@@ -921,21 +919,19 @@ paths:
     post:
       tags: [order]
       operationId: cancelOrderItem
-      summary: 取消品項（PIN）
-      description: 「狀態檢查之後才驗 PIN」，避免用錯 PIN 探測資料狀態。已完成不可取消。記理由與操作員工；寫歷史並發佈品項取消（列印取消單）。
+      summary: 取消品項（免 PIN）
+      description: 免 PIN。已完成不可取消。記理由，不記操作員工；寫歷史並發佈品項取消（列印取消單）。
       parameters:
         - {name: orderItemId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
         required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/PinReasonRequest'}}}
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReasonRequest'}}}
       responses:
         '200': {description: 已取消, content: {application/json: {schema: {$ref: '#/components/schemas/OrderItemView'}}}}
         '400': {$ref: '#/components/responses/E400'}
-        '403': {$ref: '#/components/responses/E403'}
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
-        '429': {$ref: '#/components/responses/E429'}
-      x-error-codes: {400: [VALIDATION_ERROR], 403: [INVALID_PIN], 404: [ORDER_ITEM_NOT_FOUND], 409: [SESSION_NOT_OPEN, CHECKOUT_IN_PROGRESS, ORDER_NOT_EDITABLE, ORDER_ITEM_CANCELLED, ORDER_ITEM_ALREADY_READY], 429: [PIN_LOCKED]}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [ORDER_ITEM_NOT_FOUND], 409: [SESSION_NOT_OPEN, CHECKOUT_IN_PROGRESS, ORDER_NOT_EDITABLE, ORDER_ITEM_CANCELLED, ORDER_ITEM_ALREADY_READY]}
   /api/pos/orders/{orderId}/note:
     patch:
       tags: [order]
@@ -957,40 +953,36 @@ paths:
     post:
       tags: [order]
       operationId: cancelOrder
-      summary: 取消整單（PIN）
-      description: 有任何已完成品項就不可取消；逐項取消並各自寫歷史、發事件。狀態檢查後才驗 PIN。
+      summary: 取消整單（免 PIN）
+      description: 有任何已完成品項就不可取消；逐項取消並各自寫歷史、發事件。免 PIN。
       parameters:
         - {name: orderId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
         required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/PinReasonRequest'}}}
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReasonRequest'}}}
       responses:
         '200': {description: 已取消, content: {application/json: {schema: {$ref: '#/components/schemas/OrderView'}}}}
         '400': {$ref: '#/components/responses/E400'}
-        '403': {$ref: '#/components/responses/E403'}
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
-        '429': {$ref: '#/components/responses/E429'}
-      x-error-codes: {400: [VALIDATION_ERROR], 403: [INVALID_PIN], 404: [ORDER_NOT_FOUND], 409: [SESSION_NOT_OPEN, CHECKOUT_IN_PROGRESS, ORDER_NOT_EDITABLE, ORDER_ITEM_ALREADY_READY], 429: [PIN_LOCKED]}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [ORDER_NOT_FOUND], 409: [SESSION_NOT_OPEN, CHECKOUT_IN_PROGRESS, ORDER_NOT_EDITABLE, ORDER_ITEM_ALREADY_READY]}
   /api/pos/sessions/{sessionId}/cancel:
     post:
       tags: [order]
       operationId: cancelSession
-      summary: 取消開桌（PIN）
-      description: 有任何未取消的正式單品項就不可取消；成功後草稿實體刪除、用餐紀錄已取消、桌位回空桌；帳單號不回收。
+      summary: 取消開桌（免 PIN）
+      description: 有任何未取消的正式單品項就不可取消；成功後草稿實體刪除、用餐紀錄已取消、桌位回空桌；帳單號不回收。免 PIN。
       parameters:
         - {name: sessionId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
         required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/PinReasonRequest'}}}
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReasonRequest'}}}
       responses:
         '200': {description: 已取消, content: {application/json: {schema: {$ref: '#/components/schemas/SessionSummary'}}}}
         '400': {$ref: '#/components/responses/E400'}
-        '403': {$ref: '#/components/responses/E403'}
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
-        '429': {$ref: '#/components/responses/E429'}
-      x-error-codes: {400: [VALIDATION_ERROR], 403: [INVALID_PIN], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS, SESSION_HAS_SUBMITTED_ORDERS], 429: [PIN_LOCKED]}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS, SESSION_HAS_SUBMITTED_ORDERS]}
   /api/kds/stations/{station}/items:
     get:
       tags: [kds]
@@ -1535,6 +1527,11 @@ components:
       properties:
         pin: {$ref: '#/components/schemas/Pin'}
         reason: {$ref: '#/components/schemas/Reason'}
+    ReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: {$ref: '#/components/schemas/Reason'}
     ReorderRequest:
       type: object
       required: [ids]
@@ -1914,10 +1911,9 @@ components:
         guestCount: {type: integer, minimum: 1, maximum: 99}
     ServiceChargeRequest:
       type: object
-      required: [enabled, pin]
+      required: [enabled]
       properties:
         enabled: {type: boolean}
-        pin: {$ref: '#/components/schemas/Pin'}
     ItemStatus:
       type: string
       description: 待處理／製作中／已完成／已取消。已完成與已取消是終點。

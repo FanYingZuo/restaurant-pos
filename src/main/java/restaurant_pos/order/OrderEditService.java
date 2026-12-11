@@ -16,8 +16,6 @@ import restaurant_pos.shared.audit.AuditEntry;
 import restaurant_pos.shared.audit.AuditService;
 import restaurant_pos.shared.error.ApiException;
 import restaurant_pos.shared.error.ErrorCode;
-import restaurant_pos.shared.security.PinVerifier;
-import restaurant_pos.shared.security.VerifiedEmployee;
 import restaurant_pos.table.SessionView;
 import restaurant_pos.table.TableDtos.SessionSummary;
 import restaurant_pos.table.TableSessionService;
@@ -28,8 +26,7 @@ import restaurant_pos.table.TableSessionService;
  * <p>共同規則：
  * <ul>
  *   <li>鎖順序：用餐紀錄 → 訂單 → 訂單品項；要先查才知道用餐紀錄編號的，先做不鎖查詢，鎖住後重新載入再檢查（§4.6）。</li>
- *   <li>需要 PIN 的操作（取消品項、整單、開桌）：<b>狀態檢查之後才驗 PIN</b>，避免用錯誤 PIN 探測資料狀態；
- *       PIN 與理由的格式先檢查（先格式後業務）。</li>
+ *   <li>取消品項、整單、開桌：免 PIN，不記操作員工；理由必填，格式先檢查（先格式後業務）。</li>
  *   <li>修改：草稿、結帳中、已取消、已完成、版本不符依序拒絕；製作中的品項修改後保持製作中；
  *       以目前菜單重建快照；寫前後摘要歷史、重算訂單狀態、發佈品項修改。</li>
  * </ul>
@@ -43,13 +40,12 @@ public class OrderEditService {
     private final OrderItemRepository items;
     private final OrderItemSupport support;
     private final OrderHistoryRepository histories;
-    private final PinVerifier pins;
     private final AuditService audit;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public OrderEditService(TableSessionService sessions, MenuQueryService menu, DiningOrderRepository orders,
-            OrderItemRepository items, OrderItemSupport support, OrderHistoryRepository histories, PinVerifier pins,
+            OrderItemRepository items, OrderItemSupport support, OrderHistoryRepository histories,
             AuditService audit, ApplicationEventPublisher events, TransactionTemplate tx) {
         this.sessions = sessions;
         this.menu = menu;
@@ -57,7 +53,6 @@ public class OrderEditService {
         this.items = items;
         this.support = support;
         this.histories = histories;
-        this.pins = pins;
         this.audit = audit;
         this.events = events;
         this.tx = tx;
@@ -135,10 +130,10 @@ public class OrderEditService {
         });
     }
 
-    // ---- 5.6 取消品項、取消整單（PIN） ----
+    // ---- 5.6 取消品項、取消整單 ----
 
-    public OrderItemView cancelItem(long orderItemId, String pin, String reason) {
-        String cleanReason = checkPinAndReason(pin, reason);
+    public OrderItemView cancelItem(long orderItemId, String reason) {
+        String cleanReason = checkReason(reason);
         OrderItem peek = items.findById(orderItemId).orElseThrow(() -> new ApiException(ErrorCode.ORDER_ITEM_NOT_FOUND));
         return tx.execute(status -> {
             SessionView view = sessions.lockById(peek.getSessionId());
@@ -147,7 +142,6 @@ public class OrderEditService {
             OrderItem item = items.lockById(orderItemId)
                     .orElseThrow(() -> new ApiException(ErrorCode.ORDER_ITEM_NOT_FOUND));
 
-            // 狀態檢查（先於 PIN）
             requireOpen(view);
             if (view.checkoutInProgress()) {
                 throw new ApiException(ErrorCode.CHECKOUT_IN_PROGRESS);
@@ -157,15 +151,14 @@ public class OrderEditService {
             }
             requireModifiable(item);
 
-            VerifiedEmployee who = pins.verify(pin);
-            cancelOne(order, item, cleanReason, who.id());
+            cancelOne(order, item, cleanReason);
             recalculate(order);
             return support.view(item);
         });
     }
 
-    public OrderView cancelOrder(long orderId, String pin, String reason) {
-        String cleanReason = checkPinAndReason(pin, reason);
+    public OrderView cancelOrder(long orderId, String reason) {
+        String cleanReason = checkReason(reason);
         DiningOrder peek = orders.findById(orderId).orElseThrow(() -> new ApiException(ErrorCode.ORDER_NOT_FOUND));
         return tx.execute(status -> {
             SessionView view = sessions.lockById(peek.getSessionId());
@@ -186,10 +179,9 @@ public class OrderEditService {
                 throw new ApiException(ErrorCode.ORDER_ITEM_ALREADY_READY);
             }
 
-            VerifiedEmployee who = pins.verify(pin);
             for (OrderItem i : locked) {
                 if (i.getStatus() != ItemStatus.CANCELLED) {
-                    cancelOne(order, i, cleanReason, who.id()); // 逐項取消並各自寫歷史、發事件
+                    cancelOne(order, i, cleanReason); // 逐項取消並各自寫歷史、發事件
                 }
             }
             recalculate(order);
@@ -197,10 +189,10 @@ public class OrderEditService {
         });
     }
 
-    // ---- 5.7 取消開桌（PIN） ----
+    // ---- 5.7 取消開桌 ----
 
-    public SessionSummary cancelSession(long sessionId, String pin, String reason) {
-        String cleanReason = checkPinAndReason(pin, reason);
+    public SessionSummary cancelSession(long sessionId, String reason) {
+        String cleanReason = checkReason(reason);
         return tx.execute(status -> {
             SessionView view = sessions.lockById(sessionId);
             requireOpenAndNotPending(view);
@@ -211,7 +203,6 @@ public class OrderEditService {
                 throw new ApiException(ErrorCode.SESSION_HAS_SUBMITTED_ORDERS);
             }
 
-            VerifiedEmployee who = pins.verify(pin);
             // 草稿實體刪除；用餐紀錄已取消；桌位回空桌
             orders.lockDraft(sessionId).ifPresent(draft -> {
                 support.deleteWithModifiers(items.findByOrder(draft.getId()).stream().map(OrderItem::getId).toList());
@@ -219,20 +210,19 @@ public class OrderEditService {
                 orders.flush();
             });
             sessions.cancel(sessionId);
-            audit.record(AuditEntry.of("SESSION_CANCELLED", "table_session", sessionId).byEmployee(who.id())
-                    .withReason(cleanReason));
+            audit.record(AuditEntry.of("SESSION_CANCELLED", "table_session", sessionId).withReason(cleanReason));
             return sessions.summary(sessionId);
         });
     }
 
     // ---- 共用 ----
 
-    private void cancelOne(DiningOrder order, OrderItem item, String reason, long employeeId) {
+    private void cancelOne(DiningOrder order, OrderItem item, String reason) {
         String before = support.summary(item, support.modifiersOf(List.of(item.getId())).getOrDefault(item.getId(), List.of()));
-        item.cancel(reason, employeeId, support.now());
+        item.cancel(reason, null, support.now());
         items.saveAndFlush(item);
         histories.save(new OrderHistory(order.getSessionId(), order.getId(), item.getId(), "ITEM_CANCELLED", before,
-                null, employeeId, reason, support.now()));
+                null, null, reason, support.now()));
         events.publishEvent(new ItemCancelledEvent(item.getId(), order.getSessionId()));
     }
 
@@ -275,11 +265,8 @@ public class OrderEditService {
         }
     }
 
-    /** 先格式後業務：PIN 格式與理由（必填，1～255 字）。 */
-    private static String checkPinAndReason(String pin, String reason) {
-        if (!PinVerifier.isValidFormat(pin)) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR);
-        }
+    /** 先格式後業務：理由必填，1～255 字。 */
+    private static String checkReason(String reason) {
         String trimmed = reason == null ? "" : reason.trim();
         if (trimmed.isEmpty() || trimmed.length() > 255) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR);

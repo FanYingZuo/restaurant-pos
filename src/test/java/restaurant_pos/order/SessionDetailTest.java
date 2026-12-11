@@ -46,8 +46,8 @@ class SessionDetailTest extends OrderTestBase {
         JsonNode first = submitStandardOrder(s, "r1");
         addDraft(s, sideId, 2);
         long secondOrder = body(submit(s, "r2", null)).get("orderId").asLong();
-        cancelItem(itemIdByName(first, "小菜"), PIN, "x");
-        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/pos/orders/" + secondOrder + "/cancel"), pinReason(PIN, "全取消"));
+        cancelItem(itemIdByName(first, "小菜"), "x");
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/pos/orders/" + secondOrder + "/cancel"), reasonOnly("全取消"));
         JsonNode d = detail(s);
         assertThat(d.get("orders")).hasSize(2);
         assertThat(d.get("orders").get(1).get("status").asText()).isEqualTo("CANCELLED");

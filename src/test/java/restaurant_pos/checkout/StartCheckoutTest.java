@@ -60,7 +60,7 @@ class StartCheckoutTest extends CheckoutTestBase {
     void 已取消品項不入帳() throws Exception {
         long s = openSession();
         JsonNode order = submitStandardOrder(s, "r1");
-        cancelItem(itemIdByName(order, "小菜"), PIN, "客人不要了");
+        cancelItem(itemIdByName(order, "小菜"), "客人不要了");
         JsonNode c = body(startCheckout(s));
         assertThat(c.get("lines")).hasSize(1);
         assertThat(c.get("subtotal").asLong()).isEqualTo(340);
@@ -114,7 +114,7 @@ class StartCheckoutTest extends CheckoutTestBase {
         long s = openSession();
         JsonNode order = submitStandardOrder(s, "r1");
         call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .post("/api/pos/orders/" + order.get("id").asLong() + "/cancel"), pinReason(PIN, "全部不要"));
+                .post("/api/pos/orders/" + order.get("id").asLong() + "/cancel"), reasonOnly("全部不要"));
         MvcResult r = startCheckout(s);
         assertThat(errorCode(r)).isEqualTo("NOTHING_TO_CHECKOUT");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM checkout", Integer.class)).isZero();
@@ -151,7 +151,7 @@ class StartCheckoutTest extends CheckoutTestBase {
         assertThat(errorCode(call(patch("/api/pos/sessions/" + s + "/guest-count"), "{\"guestCount\":3}")))
                 .isEqualTo("CHECKOUT_IN_PROGRESS");
         assertThat(errorCode(call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/pos/sessions/" + s + "/service-charge"), "{\"enabled\":false,\"pin\":\"" + PIN + "\"}")))
+                .put("/api/pos/sessions/" + s + "/service-charge"), "{\"enabled\":false}")))
                 .isEqualTo("CHECKOUT_IN_PROGRESS");
     }
 
@@ -166,7 +166,7 @@ class StartCheckoutTest extends CheckoutTestBase {
     void 用餐紀錄已取消_SESSION_NOT_OPEN() throws Exception {
         long s = openSession();
         call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/pos/sessions/" + s + "/cancel"),
-                pinReason(PIN, "開錯桌"));
+                reasonOnly("開錯桌"));
         MvcResult r = startCheckout(s);
         assertThat(status(r)).isEqualTo(409);
         assertThat(errorCode(r)).isEqualTo("SESSION_NOT_OPEN");

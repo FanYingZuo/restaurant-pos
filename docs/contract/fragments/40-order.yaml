@@ -106,21 +106,19 @@
     post:
       tags: [order]
       operationId: cancelOrderItem
-      summary: 取消品項（PIN）
-      description: 「狀態檢查之後才驗 PIN」，避免用錯 PIN 探測資料狀態。已完成不可取消。記理由與操作員工；寫歷史並發佈品項取消（列印取消單）。
+      summary: 取消品項（免 PIN）
+      description: 免 PIN。已完成不可取消。記理由，不記操作員工；寫歷史並發佈品項取消（列印取消單）。
       parameters:
         - {name: orderItemId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
         required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/PinReasonRequest'}}}
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReasonRequest'}}}
       responses:
         '200': {description: 已取消, content: {application/json: {schema: {$ref: '#/components/schemas/OrderItemView'}}}}
         '400': {$ref: '#/components/responses/E400'}
-        '403': {$ref: '#/components/responses/E403'}
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
-        '429': {$ref: '#/components/responses/E429'}
-      x-error-codes: {400: [VALIDATION_ERROR], 403: [INVALID_PIN], 404: [ORDER_ITEM_NOT_FOUND], 409: [SESSION_NOT_OPEN, CHECKOUT_IN_PROGRESS, ORDER_NOT_EDITABLE, ORDER_ITEM_CANCELLED, ORDER_ITEM_ALREADY_READY], 429: [PIN_LOCKED]}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [ORDER_ITEM_NOT_FOUND], 409: [SESSION_NOT_OPEN, CHECKOUT_IN_PROGRESS, ORDER_NOT_EDITABLE, ORDER_ITEM_CANCELLED, ORDER_ITEM_ALREADY_READY]}
   /api/pos/orders/{orderId}/note:
     patch:
       tags: [order]
@@ -142,40 +140,36 @@
     post:
       tags: [order]
       operationId: cancelOrder
-      summary: 取消整單（PIN）
-      description: 有任何已完成品項就不可取消；逐項取消並各自寫歷史、發事件。狀態檢查後才驗 PIN。
+      summary: 取消整單（免 PIN）
+      description: 有任何已完成品項就不可取消；逐項取消並各自寫歷史、發事件。免 PIN。
       parameters:
         - {name: orderId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
         required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/PinReasonRequest'}}}
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReasonRequest'}}}
       responses:
         '200': {description: 已取消, content: {application/json: {schema: {$ref: '#/components/schemas/OrderView'}}}}
         '400': {$ref: '#/components/responses/E400'}
-        '403': {$ref: '#/components/responses/E403'}
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
-        '429': {$ref: '#/components/responses/E429'}
-      x-error-codes: {400: [VALIDATION_ERROR], 403: [INVALID_PIN], 404: [ORDER_NOT_FOUND], 409: [SESSION_NOT_OPEN, CHECKOUT_IN_PROGRESS, ORDER_NOT_EDITABLE, ORDER_ITEM_ALREADY_READY], 429: [PIN_LOCKED]}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [ORDER_NOT_FOUND], 409: [SESSION_NOT_OPEN, CHECKOUT_IN_PROGRESS, ORDER_NOT_EDITABLE, ORDER_ITEM_ALREADY_READY]}
   /api/pos/sessions/{sessionId}/cancel:
     post:
       tags: [order]
       operationId: cancelSession
-      summary: 取消開桌（PIN）
-      description: 有任何未取消的正式單品項就不可取消；成功後草稿實體刪除、用餐紀錄已取消、桌位回空桌；帳單號不回收。
+      summary: 取消開桌（免 PIN）
+      description: 有任何未取消的正式單品項就不可取消；成功後草稿實體刪除、用餐紀錄已取消、桌位回空桌；帳單號不回收。免 PIN。
       parameters:
         - {name: sessionId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
         required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/PinReasonRequest'}}}
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReasonRequest'}}}
       responses:
         '200': {description: 已取消, content: {application/json: {schema: {$ref: '#/components/schemas/SessionSummary'}}}}
         '400': {$ref: '#/components/responses/E400'}
-        '403': {$ref: '#/components/responses/E403'}
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
-        '429': {$ref: '#/components/responses/E429'}
-      x-error-codes: {400: [VALIDATION_ERROR], 403: [INVALID_PIN], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS, SESSION_HAS_SUBMITTED_ORDERS], 429: [PIN_LOCKED]}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS, SESSION_HAS_SUBMITTED_ORDERS]}
 # @schemas
     ItemStatus:
       type: string

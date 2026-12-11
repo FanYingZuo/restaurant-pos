@@ -41,13 +41,13 @@ class S5AcceptanceTest extends OrderTestBase {
 
         // 已完成的小菜：修改或取消都失敗
         assertThat(errorCode(modify(side, 1, 2, ""))).isEqualTo("ORDER_ITEM_ALREADY_READY");
-        assertThat(errorCode(cancelItem(side, PIN, "x"))).isEqualTo("ORDER_ITEM_ALREADY_READY");
+        assertThat(errorCode(cancelItem(side, "x"))).isEqualTo("ORDER_ITEM_ALREADY_READY");
 
         // 再送一項小菜（批次 3），以 PIN 取消
         addDraft(s, sideId, 1);
         assertThat(body(submit(s, "req-3", null)).get("batchNo").asInt()).isEqualTo(3);
         long third = detail(s).get("orders").get(2).get("items").get(0).get("id").asLong();
-        assertThat(status(cancelItem(third, PIN, "客人不要了"))).isEqualTo(200);
+        assertThat(status(cancelItem(third, "客人不要了"))).isEqualTo(200);
 
         // 小計：只算未取消的正式單品項（牛肉麵 170×2 ＋ 小菜 60）
         JsonNode d = detail(s);

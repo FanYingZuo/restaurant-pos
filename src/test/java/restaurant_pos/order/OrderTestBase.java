@@ -220,8 +220,17 @@ public abstract class OrderTestBase extends AbstractIntegrationTest {
         return call(patch("/api/pos/order-items/" + orderItemId), json.writeValueAsString(m));
     }
 
-    protected MvcResult cancelItem(long orderItemId, String pin, String reason) throws Exception {
-        return call(post("/api/pos/order-items/" + orderItemId + "/cancel"), pinReason(pin, reason));
+    protected MvcResult cancelItem(long orderItemId, String reason) throws Exception {
+        return call(post("/api/pos/order-items/" + orderItemId + "/cancel"), reasonOnly(reason));
+    }
+
+    /** 取消品項、整單、開桌的請求內容：只有理由（免 PIN）。 */
+    protected String reasonOnly(String reason) throws Exception {
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (reason != null) {
+            m.put("reason", reason);
+        }
+        return json.writeValueAsString(m);
     }
 
     protected String pinReason(String pin, String reason) throws Exception {

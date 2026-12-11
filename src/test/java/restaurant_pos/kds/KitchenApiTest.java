@@ -275,7 +275,7 @@ class KitchenApiTest extends OrderTestBase {
         long s = openSession();
         submitStandardOrder(s, "r1");
         long beef = items("K1").get(0).get("orderItemId").asLong();
-        cancelItem(beef, PIN, "客人不要了");
+        cancelItem(beef, "客人不要了");
         MvcResult r = start("K1", beef, 1);
         assertThat(status(r)).isEqualTo(409);
         assertThat(errorCode(r)).isEqualTo("ORDER_ITEM_CANCELLED");

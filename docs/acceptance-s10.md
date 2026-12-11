@@ -25,7 +25,7 @@
 | 7 | `POST /api/pos/sessions/{id}/draft/items` 小菜 ×1 → `POST .../draft/submit`（`requestId` 自訂） | `batchNo` 2；K2 清單 1 筆 | [ ] |
 | 8 | KDS：牛肉麵 `.../start` 再 `.../complete`（帶清單上的 `version`）；小菜直接 `.../complete` | 皆 200；K1、K2 清單變空 | [ ] |
 | 9 | `PATCH /api/pos/order-items/{小菜}` 或 `POST .../cancel` | 409 `ORDER_ITEM_ALREADY_READY` | [ ] |
-| 10 | 再送一項小菜（`batchNo` 3），`POST /api/pos/order-items/{id}/cancel`，B 的 PIN，理由「客人不要了」 | 200，狀態 `CANCELLED` | [ ] |
+| 10 | 再送一項小菜（`batchNo` 3），`POST /api/pos/order-items/{id}/cancel`，理由「客人不要了」（免 PIN） | 200，狀態 `CANCELLED` | [ ] |
 | 11 | `POST /api/pos/sessions/{id}/checkout` | 201；`subtotal` 400、服務費 40、`total` 440、`quickAmounts` [440, 500, 1000] | [ ] |
 | 12 | `POST /api/pos/checkouts/{id}/payments`：`CASH` 實收 200 | `unpaid` 240 | [ ] |
 | 12 | 再付 `CASH` 實收 500（新的 `paymentKey`） | `COMPLETED`；第二筆入帳 240、`change` 260；`GET /api/pos/tables` 中 A1 `inUse` 為 false | [ ] |

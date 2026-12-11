@@ -17,7 +17,7 @@ class CustomerOrdersTest extends CustomerTestBase {
     void 查看訂單_含服務員與顧客的單_已取消品項標示() throws Exception {
         long s = openSession();
         JsonNode staffOrder = submitStandardOrder(s, "staff-1");
-        cancelItem(itemIdByName(staffOrder, "小菜"), PIN, "客人不要了");
+        cancelItem(itemIdByName(staffOrder, "小菜"), "客人不要了");
         standardCustomerOrder(s, "c1");
 
         MvcResult r = viewOrders(s, tokenOf(s));
@@ -40,7 +40,7 @@ class CustomerOrdersTest extends CustomerTestBase {
     void 查看訂單_不含內部編號_版本_取消原因_價格() throws Exception {
         long s = openSession();
         JsonNode staffOrder = submitStandardOrder(s, "staff-1");
-        cancelItem(itemIdByName(staffOrder, "小菜"), PIN, "客人不要了");
+        cancelItem(itemIdByName(staffOrder, "小菜"), "客人不要了");
         JsonNode body = body(viewOrders(s, tokenOf(s)));
         List<String> top = new ArrayList<>();
         body.fieldNames().forEachRemaining(top::add);

@@ -37,11 +37,7 @@ public class OrderController {
     public record UpdateNoteRequest(Integer expectedVersion, String note) {
     }
 
-    public record PinReasonRequest(String pin, String reason) {
-        @Override
-        public String toString() {
-            return "PinReasonRequest[reason=" + reason + "]";
-        }
+    public record ReasonRequest(String reason) {
     }
 
     private final SessionDetailService detail;
@@ -93,8 +89,8 @@ public class OrderController {
     }
 
     @PostMapping("/order-items/{orderItemId}/cancel")
-    public OrderItemView cancelItem(@PathVariable long orderItemId, @RequestBody PinReasonRequest request) {
-        return edits.cancelItem(orderItemId, request.pin(), request.reason());
+    public OrderItemView cancelItem(@PathVariable long orderItemId, @RequestBody ReasonRequest request) {
+        return edits.cancelItem(orderItemId, request.reason());
     }
 
     @PatchMapping("/orders/{orderId}/note")
@@ -103,12 +99,12 @@ public class OrderController {
     }
 
     @PostMapping("/orders/{orderId}/cancel")
-    public OrderView cancelOrder(@PathVariable long orderId, @RequestBody PinReasonRequest request) {
-        return edits.cancelOrder(orderId, request.pin(), request.reason());
+    public OrderView cancelOrder(@PathVariable long orderId, @RequestBody ReasonRequest request) {
+        return edits.cancelOrder(orderId, request.reason());
     }
 
     @PostMapping("/sessions/{sessionId}/cancel")
-    public SessionSummary cancelSession(@PathVariable long sessionId, @RequestBody PinReasonRequest request) {
-        return edits.cancelSession(sessionId, request.pin(), request.reason());
+    public SessionSummary cancelSession(@PathVariable long sessionId, @RequestBody ReasonRequest request) {
+        return edits.cancelSession(sessionId, request.reason());
     }
 }

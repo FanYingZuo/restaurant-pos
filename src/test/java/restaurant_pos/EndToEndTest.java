@@ -55,7 +55,7 @@ class EndToEndTest extends AbstractIntegrationTest {
         step7_服務員出單();
         step8_廚房製作();
         step9_已完成品項不能改或取消();
-        step10_再送一項並以PIN取消();
+        step10_再送一項並取消();
         step11_開始結帳();
         step12_付款與收據();
         step13_營業額報表();
@@ -184,19 +184,19 @@ class EndToEndTest extends AbstractIntegrationTest {
         assertThat(status(modify)).isEqualTo(409);
         assertThat(body(modify).get("code").asText()).isEqualTo("ORDER_ITEM_ALREADY_READY");
         MvcResult cancel = pos(post("/api/pos/order-items/" + doneSideItemId + "/cancel"),
-                "{\"pin\":\"" + PIN_B + "\",\"reason\":\"測試\"}");
+                "{\"reason\":\"測試\"}");
         assertThat(status(cancel)).isEqualTo(409);
         assertThat(body(cancel).get("code").asText()).isEqualTo("ORDER_ITEM_ALREADY_READY");
     }
 
-    private void step10_再送一項並以PIN取消() throws Exception {
+    private void step10_再送一項並取消() throws Exception {
         pos(post("/api/pos/sessions/" + sessionId + "/draft/items"),
                 "{\"menuItemId\":" + sideId + ",\"quantity\":1,\"modifiers\":[]}");
         MvcResult submitted = pos(post("/api/pos/sessions/" + sessionId + "/draft/submit"), "{\"requestId\":\"staff-2\"}");
         assertThat(body(submitted).get("batchNo").asInt()).isEqualTo(3);
         long newSide = itemIdOf("小菜", "PENDING");
         MvcResult cancelled = pos(post("/api/pos/order-items/" + newSide + "/cancel"),
-                "{\"pin\":\"" + PIN_B + "\",\"reason\":\"客人不要了\"}");
+                "{\"reason\":\"客人不要了\"}");
         assertThat(status(cancelled)).isEqualTo(200);
         assertThat(body(cancelled).get("status").asText()).isEqualTo("CANCELLED");
     }

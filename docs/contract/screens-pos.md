@@ -81,11 +81,11 @@
 | 載入 | `getSessionDetail` | — | `session`、`draft`、`orders[]`（`batchNo`、`status`、`source`、`note`、`version`、`items[]`）、`subtotal` |
 | 修改已送出品項 | `modifyOrderItem` PATCH /api/pos/order-items/{orderItemId} | `expectedVersion`（取自品項 `version`）、`quantity`、`modifiers`、`note` | 已完成／已取消不可改：`ORDER_ITEM_ALREADY_READY`、`ORDER_ITEM_CANCELLED` |
 | 修改訂單備註 | `updateOrderNote` PATCH /api/pos/orders/{orderId}/note | `expectedVersion`、`note` | |
-| 取消品項（PIN） | `cancelOrderItem` POST …/cancel | `pin`、`reason` | |
-| 取消整單（PIN） | `cancelOrder` POST /api/pos/orders/{orderId}/cancel | `pin`、`reason` | 有已完成品項 → `ORDER_ITEM_ALREADY_READY` |
-| 取消開桌（PIN） | `cancelSession` POST …/cancel | `pin`、`reason` | 有未取消正式單品項 → `SESSION_HAS_SUBMITTED_ORDERS` |
+| 取消品項 | `cancelOrderItem` POST …/cancel | `reason` | 理由用選項：客人取消、抱怨補償；免 PIN |
+| 取消整單 | `cancelOrder` POST /api/pos/orders/{orderId}/cancel | `reason` | 理由同上；免 PIN；有已完成品項 → `ORDER_ITEM_ALREADY_READY` |
+| 取消開桌 | `cancelSession` POST …/cancel | `reason` | 理由同上；免 PIN；有未取消正式單品項 → `SESSION_HAS_SUBMITTED_ORDERS` |
 | 修改人數 | `updateGuestCount` PATCH …/guest-count | `guestCount` | |
-| 服務費開關（PIN） | `setServiceCharge` PUT …/service-charge | `enabled`、`pin` | |
+| 服務費開關 | `setServiceCharge` PUT …/service-charge | `enabled` | 免 PIN |
 | 再看 QR | `getSessionQr` | — | 同 P3 |
 | 進入結帳 | → P6 | — | |
 

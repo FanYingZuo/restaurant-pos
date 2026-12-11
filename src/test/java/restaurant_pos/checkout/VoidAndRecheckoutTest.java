@@ -174,7 +174,7 @@ class VoidAndRecheckoutTest extends CheckoutTestBase {
         assertThat(errorCode(call(patch("/api/pos/sessions/" + session + "/guest-count"), "{\"guestCount\":3}")))
                 .isEqualTo("SESSION_PENDING_RECHECKOUT");
         assertThat(errorCode(call(put("/api/pos/sessions/" + session + "/service-charge"),
-                "{\"enabled\":false,\"pin\":\"" + PIN + "\"}"))).isEqualTo("SESSION_PENDING_RECHECKOUT");
+                "{\"enabled\":false}"))).isEqualTo("SESSION_PENDING_RECHECKOUT");
     }
 
     @Test

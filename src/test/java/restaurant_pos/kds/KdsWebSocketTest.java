@@ -234,7 +234,7 @@ class KdsWebSocketTest extends OrderTestBase {
         var order = submitStandardOrder(s, "r1");
         long beef = itemIdByName(order, "牛肉麵");
         WsTestClient k1 = subscribed("K1");
-        cancelItem(beef, PIN, "客人不要了");
+        cancelItem(beef, "客人不要了");
         Map<String, Object> m = next(k1);
         assertThat(m.get("type")).isEqualTo("ITEM_REMOVE");
         assertThat(((Number) m.get("orderItemId")).longValue()).isEqualTo(beef);
@@ -245,7 +245,7 @@ class KdsWebSocketTest extends OrderTestBase {
         long s = openSession();
         var order = submitStandardOrder(s, "r1");
         WsTestClient k1 = subscribed("K1");
-        call(post("/api/pos/orders/" + order.get("id").asLong() + "/cancel"), pinReason(PIN, "全取消"));
+        call(post("/api/pos/orders/" + order.get("id").asLong() + "/cancel"), reasonOnly("全取消"));
         List<Long> removed = new ArrayList<>();
         for (int i = 0; i < 2; i++) { // 兩個品項、各自送到兩站，K1 會收到兩則（牛肉麵、小菜）
             Map<String, Object> m = next(k1);
@@ -261,7 +261,7 @@ class KdsWebSocketTest extends OrderTestBase {
         addDraft(s, beefId, 1);
         WsTestClient k1 = subscribed("K1");
         WsTestClient k2 = subscribed("K2");
-        call(post("/api/pos/sessions/" + s + "/cancel"), pinReason(PIN, "客人沒來"));
+        call(post("/api/pos/sessions/" + s + "/cancel"), reasonOnly("客人沒來"));
         assertThat(next(k1).get("type")).isEqualTo("BOARD_RELOAD");
         assertThat(next(k2).get("type")).isEqualTo("BOARD_RELOAD");
     }

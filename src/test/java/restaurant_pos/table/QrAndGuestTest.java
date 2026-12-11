@@ -21,7 +21,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import restaurant_pos.shared.audit.AuditService;
 import restaurant_pos.shared.config.PosProperties;
 import restaurant_pos.shared.security.DeviceType;
-import restaurant_pos.shared.security.PinVerifier;
 import restaurant_pos.shared.setting.AppSettingService;
 import restaurant_pos.shared.time.BusinessDayService;
 import org.springframework.context.ApplicationEventPublisher;
@@ -47,8 +46,6 @@ class QrAndGuestTest extends TableTestBase {
     @Autowired
     AuditService audit;
 
-    @Autowired
-    PinVerifier pinVerifier;
 
     @Autowired
     QrImageService qrService;
@@ -93,7 +90,7 @@ class QrAndGuestTest extends TableTestBase {
         long id = sessionOf("A1", 2);
         for (String base : new String[] {"https://pos.example.test/", "https://pos.example.test///", "https://pos.example.test"}) {
             TableSessionService custom = new TableSessionService(tableRepo, sessionRepo, sequences, time, settings, audit,
-                    pinVerifier, qrService, new PosProperties(base, null, null, null, "images"), publisher, tx);
+                    qrService, new PosProperties(base, null, null, null, "images"), publisher, tx);
             TableSession s = sessionRepo.findById(id).orElseThrow();
             assertThat(custom.qrUrl(s)).as(base).isEqualTo("https://pos.example.test/customer/order/" + id + "#t=" + tokenOf(id));
         }
@@ -180,77 +177,55 @@ class QrAndGuestTest extends TableTestBase {
         assertThat(jdbc.queryForObject("SELECT guest_count FROM table_session WHERE id = ?", Integer.class, id)).isEqualTo(2);
     }
 
-    // ---- 4.4 服務費開關（PIN＋稽核） ----
+    // ---- 4.4 服務費開關（免 PIN，寫稽核） ----
 
-    private MvcResult serviceCharge(long id, boolean enabled, String pin) throws Exception {
-        return call(put("/api/pos/sessions/" + id + "/service-charge"), "{\"enabled\":" + enabled + ",\"pin\":\"" + pin + "\"}");
+    private MvcResult serviceCharge(long id, boolean enabled) throws Exception {
+        return call(put("/api/pos/sessions/" + id + "/service-charge"), "{\"enabled\":" + enabled + "}");
     }
 
     @Test
-    void 服務費開關需PIN_成功寫稽核() throws Exception {
-        long employee = createEmployee("小明", "STAFF", "1234");
+    void 服務費開關免PIN_成功寫稽核_只記裝置() throws Exception {
         long id = sessionOf("A1", 2);
-        MvcResult r = serviceCharge(id, false, "1234");
+        MvcResult r = serviceCharge(id, false);
         assertThat(status(r)).isEqualTo(200);
         assertThat(body(r).get("serviceChargeEnabled").asBoolean()).isFalse();
         Map<String, Object> audit = jdbc.queryForMap("SELECT action, target_type, target_id, before_value, after_value, "
                 + "actor_employee_id, actor_device_id FROM audit_log WHERE action = 'SERVICE_CHARGE_CHANGED'");
         assertThat(audit).containsEntry("target_type", "table_session").containsEntry("target_id", String.valueOf(id))
                 .containsEntry("before_value", "true").containsEntry("after_value", "false")
-                .containsEntry("actor_employee_id", employee).containsEntry("actor_device_id", pos.id());
-        assertThat(r.getResponse().getContentAsString()).doesNotContain("1234");
+                .containsEntry("actor_employee_id", null).containsEntry("actor_device_id", pos.id());
     }
 
     @Test
     void 值沒變就不寫稽核() throws Exception {
-        createEmployee("小明", "STAFF", "1234");
         long id = sessionOf("A1", 2);
-        assertThat(status(serviceCharge(id, true, "1234"))).isEqualTo(200);
+        assertThat(status(serviceCharge(id, true))).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'SERVICE_CHARGE_CHANGED'", Integer.class)).isZero();
     }
 
     @Test
-    void 錯誤PIN不改變服務費() throws Exception {
-        createEmployee("小明", "STAFF", "1234");
+    void 缺少enabled回VALIDATION_ERROR_服務費不變() throws Exception {
         long id = sessionOf("A1", 2);
-        MvcResult r = serviceCharge(id, false, "0000");
-        assertThat(status(r)).isEqualTo(403);
-        assertThat(errorCode(r)).isEqualTo("INVALID_PIN");
+        assertThat(errorCode(call(put("/api/pos/sessions/" + id + "/service-charge"), "{}"))).isEqualTo("VALIDATION_ERROR");
         assertThat(jdbc.queryForObject("SELECT service_charge_enabled FROM table_session WHERE id = ?", Boolean.class, id)).isTrue();
-        assertThat(errorCode(serviceCharge(id, false, "12"))).isEqualTo("VALIDATION_ERROR");
-        assertThat(errorCode(call(put("/api/pos/sessions/" + id + "/service-charge"), "{\"pin\":\"1234\"}"))).isEqualTo("VALIDATION_ERROR");
     }
 
     @Test
-    void 先檢查狀態之後才驗PIN_避免用錯誤PIN探測資料狀態() throws Exception {
-        createEmployee("小明", "STAFF", "1234");
+    void 服務費開關的狀態限制() throws Exception {
         long id = sessionOf("A1", 2);
         jdbc.update("UPDATE table_session SET checkout_in_progress = TRUE WHERE id = ?", id);
-        assertThat(errorCode(serviceCharge(id, false, "0000"))).isEqualTo("CHECKOUT_IN_PROGRESS");
+        assertThat(errorCode(serviceCharge(id, false))).isEqualTo("CHECKOUT_IN_PROGRESS");
         jdbc.update("UPDATE table_session SET checkout_in_progress = FALSE, status = 'CLOSED' WHERE id = ?", id);
-        assertThat(errorCode(serviceCharge(id, false, "0000"))).isEqualTo("SESSION_NOT_OPEN");
-        assertThat(errorCode(serviceCharge(999999, false, "0000"))).isEqualTo("SESSION_NOT_FOUND");
+        assertThat(errorCode(serviceCharge(id, false))).isEqualTo("SESSION_NOT_OPEN");
+        assertThat(errorCode(serviceCharge(999999, false))).isEqualTo("SESSION_NOT_FOUND");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'SERVICE_CHARGE_CHANGED'", Integer.class)).isZero();
-    }
-
-    @Test
-    void PIN被鎖定時回PIN_LOCKED() throws Exception {
-        createEmployee("小明", "STAFF", "1234");
-        long id = sessionOf("A1", 2);
-        for (int i = 0; i < 5; i++) {
-            serviceCharge(id, false, "0000");
-        }
-        MvcResult r = serviceCharge(id, false, "1234");
-        assertThat(status(r)).isEqualTo(429);
-        assertThat(errorCode(r)).isEqualTo("PIN_LOCKED");
     }
 
     @Test
     void 服務費開關也受結帳中與待重新結帳限制() throws Exception {
-        createEmployee("小明", "STAFF", "1234");
         long id = sessionOf("A1", 2);
         jdbc.update("UPDATE table_session SET pending_recheckout = TRUE WHERE id = ?", id);
-        assertThat(errorCode(serviceCharge(id, false, "1234"))).isEqualTo("SESSION_PENDING_RECHECKOUT");
+        assertThat(errorCode(serviceCharge(id, false))).isEqualTo("SESSION_PENDING_RECHECKOUT");
     }
 
     @Test

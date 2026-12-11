@@ -16,8 +16,6 @@ import restaurant_pos.shared.audit.AuditService;
 import restaurant_pos.shared.config.PosProperties;
 import restaurant_pos.shared.error.ApiException;
 import restaurant_pos.shared.error.ErrorCode;
-import restaurant_pos.shared.security.PinVerifier;
-import restaurant_pos.shared.security.VerifiedEmployee;
 import restaurant_pos.shared.setting.AppSettingService;
 import restaurant_pos.shared.setting.Setting;
 import restaurant_pos.shared.time.BusinessDayService;
@@ -41,7 +39,6 @@ public class TableSessionService {
     private final BusinessDayService time;
     private final AppSettingService settings;
     private final AuditService audit;
-    private final PinVerifier pins;
     private final QrImageService qr;
     private final PosProperties properties;
     private final ApplicationEventPublisher events;
@@ -49,7 +46,7 @@ public class TableSessionService {
 
     public TableSessionService(DiningTableRepository tables, TableSessionRepository sessions,
             DailySequenceService sequences, BusinessDayService time, AppSettingService settings, AuditService audit,
-            PinVerifier pins, QrImageService qr, PosProperties properties, ApplicationEventPublisher events,
+            QrImageService qr, PosProperties properties, ApplicationEventPublisher events,
             TransactionTemplate tx) {
         this.tables = tables;
         this.sessions = sessions;
@@ -57,7 +54,6 @@ public class TableSessionService {
         this.time = time;
         this.settings = settings;
         this.audit = audit;
-        this.pins = pins;
         this.qr = qr;
         this.properties = properties;
         this.events = events;
@@ -149,20 +145,19 @@ public class TableSessionService {
         });
     }
 
-    /** 服務費開關：需 PIN 並寫稽核；先檢查狀態、之後才驗 PIN（避免用錯誤 PIN 探測資料狀態）。 */
-    public SessionSummary setServiceCharge(long sessionId, Boolean enabled, String pin) {
-        if (enabled == null || !PinVerifier.isValidFormat(pin)) {
+    /** 服務費開關：免 PIN；值有變才寫稽核（只記裝置）。 */
+    public SessionSummary setServiceCharge(long sessionId, Boolean enabled) {
+        if (enabled == null) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR);
         }
         return tx.execute(status -> {
             TableSession s = lockEditableEntity(sessionId);
-            VerifiedEmployee who = pins.verify(pin);
             boolean before = s.isServiceChargeEnabled();
             s.changeServiceCharge(enabled);
             sessions.saveAndFlush(s);
             if (before != enabled) {
                 audit.record(AuditEntry.of("SERVICE_CHARGE_CHANGED", "table_session", sessionId)
-                        .withChange(before, enabled).byEmployee(who.id()));
+                        .withChange(before, enabled));
             }
             return toSummary(s, time.now());
         });

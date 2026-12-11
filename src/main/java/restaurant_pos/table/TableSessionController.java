@@ -21,11 +21,7 @@ public class TableSessionController {
     public record GuestCountRequest(Integer guestCount) {
     }
 
-    public record ServiceChargeRequest(Boolean enabled, String pin) {
-        @Override
-        public String toString() {
-            return "ServiceChargeRequest[enabled=" + enabled + "]";
-        }
+    public record ServiceChargeRequest(Boolean enabled) {
     }
 
     private final TableSessionService sessions;
@@ -53,6 +49,6 @@ public class TableSessionController {
 
     @PutMapping("/{sessionId}/service-charge")
     public SessionSummary serviceCharge(@PathVariable long sessionId, @RequestBody ServiceChargeRequest request) {
-        return sessions.setServiceCharge(sessionId, request.enabled(), request.pin());
+        return sessions.setServiceCharge(sessionId, request.enabled());
     }
 }

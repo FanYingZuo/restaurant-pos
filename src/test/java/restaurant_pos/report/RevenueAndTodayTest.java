@@ -59,7 +59,7 @@ class RevenueAndTodayTest extends ReportTestBase {
         // 取消一個品項
         long s3 = openSession();
         JsonNode order = submitStandardOrder(s3, "r3");
-        cancelItem(itemIdByName(order, "小菜"), PIN, "客人不要了");
+        cancelItem(itemIdByName(order, "小菜"), "客人不要了");
 
         JsonNode day = body(getReport("revenue?from=2026-03-02&to=2026-03-02")).get("days").get(0);
         assertThat(day.get("voidCount").asLong()).isEqualTo(1);

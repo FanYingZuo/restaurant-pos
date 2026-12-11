@@ -133,8 +133,8 @@
     put:
       tags: [table]
       operationId: setServiceCharge
-      summary: 服務費開關（PIN，寫稽核）
-      description: 條件同修改人數。依 §4.4「狀態檢查之後才驗 PIN」，避免用錯 PIN 探測資料狀態。
+      summary: 服務費開關（免 PIN，寫稽核）
+      description: 條件同修改人數。免 PIN；值有變時寫稽核（只記裝置）。
       parameters:
         - {name: sessionId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
@@ -143,11 +143,9 @@
       responses:
         '200': {description: 已更新, content: {application/json: {schema: {$ref: '#/components/schemas/SessionSummary'}}}}
         '400': {$ref: '#/components/responses/E400'}
-        '403': {$ref: '#/components/responses/E403'}
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
-        '429': {$ref: '#/components/responses/E429'}
-      x-error-codes: {400: [VALIDATION_ERROR], 403: [INVALID_PIN], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS], 429: [PIN_LOCKED]}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS]}
 # @schemas
     TableShape:
       type: string
@@ -229,7 +227,6 @@
         guestCount: {type: integer, minimum: 1, maximum: 99}
     ServiceChargeRequest:
       type: object
-      required: [enabled, pin]
+      required: [enabled]
       properties:
         enabled: {type: boolean}
-        pin: {$ref: '#/components/schemas/Pin'}
