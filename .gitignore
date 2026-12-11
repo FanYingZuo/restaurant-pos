@@ -15,13 +15,14 @@ Thumbs.db
 desktop.ini
 
 # Runtime / local config (never commit secrets)
+# A leading "/" matches the project root only: src/**/print is source code, not output.
 .env
 *.env
-logs/
+/logs/
 *.log
-data/
-images/
-print/
+/data/
+/images/
+/print/
 
 # Frontend
 node_modules/
