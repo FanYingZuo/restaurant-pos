@@ -30,7 +30,10 @@ public class DeviceAuthService implements DeviceAuthenticator {
         Optional<Device> device = devices.findActiveByCredentialHash(hasher.deviceCredential(credential));
         device.ifPresent(d -> {
             Instant minute = time.now().truncatedTo(ChronoUnit.MINUTES);
-            devices.touch(d.getId(), minute);
+            // 這一分鐘已記錄過就不送 UPDATE（少一次 SQL，也不鎖裝置列）；條件與 touch 的 WHERE 相同
+            if (d.getLastUsedAt() == null || d.getLastUsedAt().isBefore(minute)) {
+                devices.touch(d.getId(), minute);
+            }
         });
         return device.map(d -> new DevicePrincipal(d.getId(), d.getDeviceType()));
     }
