@@ -65,6 +65,6 @@ public class PrintJobService {
     /** 列印問題：失敗，以及等待超過 30 秒仍未列印的工作。 */
     @Transactional(readOnly = true)
     public List<PrintJobSummary> problems() {
-        return jobs.findProblems(time.now().minus(PROBLEM_AFTER)).stream().map(PrintJobSummary::of).toList();
+        return jobs.findProblems(time.now().minus(PROBLEM_AFTER));
     }
 }
