@@ -52,6 +52,10 @@ public final class OrderDtos {
     public record SessionDetail(SessionSummary session, DraftView draft, List<OrderView> orders, long subtotal) {
     }
 
+    /** 看板小計：一個用餐紀錄的小計，算法同用餐詳情。 */
+    public record SessionSubtotal(long sessionId, long subtotal) {
+    }
+
     public record SubmitResult(long orderId, int batchNo, int itemCount, boolean replayed) {
     }
 }

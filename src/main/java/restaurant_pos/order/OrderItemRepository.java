@@ -31,6 +31,15 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
     @Query("SELECT i, o FROM OrderItem i, DiningOrder o WHERE i.orderId = o.id AND o.batchNo IS NOT NULL AND i.id = :id")
     List<Object[]> findKitchenRow(@Param("id") Long id);
 
+    /**
+     * 看板小計：指定用餐紀錄的正式單未取消品項，單價×數量依用餐紀錄加總（與用餐詳情的小計相同）。
+     * 每列為「用餐紀錄編號, 加總」；沒有這類品項的用餐紀錄不會出現。一次查詢。
+     */
+    @Query("SELECT o.sessionId, SUM(i.unitPrice * i.quantity) FROM OrderItem i, DiningOrder o WHERE i.orderId = o.id "
+            + "AND o.sessionId IN :sessionIds AND o.batchNo IS NOT NULL "
+            + "AND i.status <> restaurant_pos.order.ItemStatus.CANCELLED GROUP BY o.sessionId")
+    List<Object[]> sumLiveFormalBySession(@Param("sessionIds") Collection<Long> sessionIds);
+
     /** 正式單中未取消的品項數（取消開桌的判斷）。 */
     @Query("SELECT COUNT(i) FROM OrderItem i, DiningOrder o WHERE i.orderId = o.id AND o.sessionId = :sessionId "
             + "AND o.batchNo IS NOT NULL AND i.status <> restaurant_pos.order.ItemStatus.CANCELLED")

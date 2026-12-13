@@ -1,5 +1,7 @@
 package restaurant_pos.order;
 
+import java.util.List;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -10,14 +12,18 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import restaurant_pos.order.OrderDtos.DraftView;
 import restaurant_pos.order.OrderDtos.ItemInput;
 import restaurant_pos.order.OrderDtos.OrderItemView;
 import restaurant_pos.order.OrderDtos.OrderView;
 import restaurant_pos.order.OrderDtos.SessionDetail;
+import restaurant_pos.order.OrderDtos.SessionSubtotal;
 import restaurant_pos.order.OrderDtos.SubmitResult;
 import restaurant_pos.order.SelectionValidator.Selection;
+import restaurant_pos.shared.error.ApiException;
+import restaurant_pos.shared.error.ErrorCode;
 import restaurant_pos.table.TableDtos.SessionSummary;
 
 /**
@@ -48,6 +54,17 @@ public class OrderController {
         this.detail = detail;
         this.drafts = drafts;
         this.edits = edits;
+    }
+
+    /** 看板小計一次最多查詢的用餐紀錄數（合約 1.3.0）。 */
+    static final int MAX_SUBTOTAL_IDS = 100;
+
+    @GetMapping("/sessions/subtotals")
+    public List<SessionSubtotal> sessionSubtotals(@RequestParam List<Long> ids) {
+        if (ids.isEmpty() || ids.size() > MAX_SUBTOTAL_IDS || ids.stream().anyMatch(Objects::isNull)) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR);
+        }
+        return detail.subtotals(ids);
     }
 
     @GetMapping("/sessions/{sessionId}")

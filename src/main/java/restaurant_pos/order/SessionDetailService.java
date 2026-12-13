@@ -2,8 +2,12 @@ package restaurant_pos.order;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +16,7 @@ import restaurant_pos.order.OrderDtos.DraftView;
 import restaurant_pos.order.OrderDtos.OrderItemView;
 import restaurant_pos.order.OrderDtos.OrderView;
 import restaurant_pos.order.OrderDtos.SessionDetail;
+import restaurant_pos.order.OrderDtos.SessionSubtotal;
 import restaurant_pos.table.TableDtos.SessionSummary;
 import restaurant_pos.table.TableSessionService;
 
@@ -68,5 +73,21 @@ public class SessionDetailService {
                     o.getVersion(), o.getSubmittedAt(), itemViews));
         }
         return new SessionDetail(summary, draft, views, subtotal.longValue());
+    }
+
+    /**
+     * 看板小計（健檢 P1-1）：多個用餐紀錄的小計一次查完，算法同 {@link #detail}。
+     * 每個編號一筆（重複的只算一次），依編號遞增；不檢查用餐紀錄是否存在，沒有品項或不存在的編號小計為 0。
+     */
+    @Transactional(readOnly = true)
+    public List<SessionSubtotal> subtotals(Collection<Long> sessionIds) {
+        SortedSet<Long> ids = new TreeSet<>(sessionIds);
+        Map<Long, BigDecimal> sums = new HashMap<>();
+        for (Object[] row : items.sumLiveFormalBySession(ids)) {
+            sums.put((Long) row[0], (BigDecimal) row[1]);
+        }
+        return ids.stream()
+                .map(id -> new SessionSubtotal(id, sums.getOrDefault(id, BigDecimal.ZERO).longValue()))
+                .toList();
     }
 }
