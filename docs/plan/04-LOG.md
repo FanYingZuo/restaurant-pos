@@ -11,7 +11,7 @@
   - 已結案：#1（HTTP 狀態對照）、#2（列印重試等待）、#3（建置工具）、#4（套件根名稱 `restaurant_pos`）。
 - 開工前（使用者）：git commit 留起點 → 四份文件放進 `docs/plan/`、舊文件移 `docs/archive/` → 建立 `CLAUDE.md` → 確認 Docker 可執行、JDK 17 可用。
 - 下一張卡：**13.7**（報表與日結）；使用者要求功能先行、邊用邊改；**10.3** 仍待使用者手動驗收。前端卡逐張列計畫、等確認。
-- 架構健檢（2026-12-11 起）：使用者規則為 P0、P1 與核准的 P2 修完之前，不開始 13.7 之後的卡。已完成：提交成果（P0-1、P0-2）、P2-1、P2-7、基準量測 M1～M6（雙連線見待決 #31）。12-14 經使用者同意，套用了 P1-2、待決 #31 的修正（選項 A′）、待決 #30 的測試資源改法（P2-8）、待決 #27 的時區還原、待決 #28 的選項 A 與 V13 索引（D6），完整測試 846/846。這些待決的「決定」欄仍待使用者填寫；待決 #32 另需決定 01-PLAN §4.3 要不要補上 V13 的索引。看板小計 API（D5，P1-1）、搬離 OneDrive、`.wslconfig`、KDS 殘留品項規則等待使用者決定（決策 D1～D13，內容在專案根目錄的 `ENGINEERING_PROGRESS_REPORT.md`，未納入版控）。
+- 架構健檢（2026-12-11 起）：使用者規則為 P0、P1 與核准的 P2 修完之前，不開始 13.7 之後的卡。已完成：提交成果（P0-1、P0-2）、P2-1、P2-7、基準量測 M1～M6（雙連線見待決 #31）。12-14 經使用者同意，套用了 P1-2、待決 #31 的修正（選項 A′）、待決 #30 的測試資源改法（P2-8）、待決 #27 的時區還原、待決 #28 的選項 A 與 V13 索引（D6），完整測試 846/846。這些待決的「決定」欄仍待使用者填寫；待決 #32 另需決定 01-PLAN §4.3 要不要補上 V13 的索引。12-14 依使用者同意：專案搬到 `C:\dev\restaurant-pos`（P0-3；OneDrive 舊資料夾只當備份）、建立 `.wslconfig`（P0-4，WSL 記憶體上限 3 GB）；看板小計 API（P1-1，方案 A）進行中。KDS 殘留品項規則（D12）等其餘決策仍待使用者決定（決策 D1～D13，內容在專案根目錄的 `ENGINEERING_PROGRESS_REPORT.md`，未納入版控）。
 - 2026-11-29 起使用者授權連續做到前端之前（S11 結束），每階段 commit＋push；步驟 2 計畫不逐張等確認，AI 草擬的決定逐條記在各卡「決定」欄供事後審。
 
 ---
@@ -29,6 +29,23 @@
 ```
 
 ---
+
+## 2026-12-14　健檢 P0-3、P0-4：專案搬到 C:\dev\restaurant-pos，建立 .wslconfig
+- 做了：使用者 12-14 回覆「三項都做，看板用方案 A」。這筆記 P0-4（D3）與 P0-3（D2）；看板（P1-1，D5）另記。
+  - P0-4：建立 %USERPROFILE%\.wslconfig，原本沒有這個檔案。設定 [wsl2] memory=3GB；[experimental] autoMemoryReclaim=dropCache（這個 WSL 版本的預設值，明寫出來）。
+    - 依據：完整測試時 Docker VM 最高約 1.6～2.1 GB（含 kd80）。
+    - 執行 wsl --shutdown 讓設定生效。當時只有 docker-desktop 一個發行版，而且已經停止。
+  - P0-3：從 GitHub clone 到 C:\dev\restaurant-pos（core.autocrlf=false）。
+    - 與舊資料夾是同一個 commit（c504fae）、同一棵樹，git fsck 通過，檔案都是 LF。
+    - repo 層級的 user.name／user.email 沿用舊資料夾。
+    - 從舊資料夾複製：frontend/node_modules、未追蹤的 ENGINEERING_PROGRESS_REPORT.md、Claude 的專案記憶。
+  - data/images 是空的，沒有圖片要搬。logs/ 與 .github/modernize（VS Code 擴充套件的工作資料夾）只留在舊資料夾。
+  - 舊資料夾 C:\Users\qaz11\OneDrive\Desktop\restaurant-pso 保留一兩週當備份，之後由使用者刪除；之後的工作都在新資料夾。
+- 動到的程式碼：無。
+- 決定：依使用者同意（D2、D3）。
+- 待決：無。
+- 測試：新資料夾：前端 Vitest 281/281、vue-tsc 通過、後端全量編譯通過。WSL 的記憶體上限，要等下次啟動 Docker 時驗證。
+- 下一步：P1-1 看板（方案 A）。
 
 ## 2026-12-14　健檢 P2-1 量測：裝置驗證的 UPDATE、列鎖與延遲（只量測、不改程式）
 - 做了：補做 P2-1 的延遲與吞吐量實測。兩份全新 clone：after 是目前的程式；before 只在副本裡反向套用 P2-1，每個請求都送 UPDATE。量測類別只放在暫存副本，不提交。
