@@ -60,15 +60,16 @@ public class KitchenQueryService {
 
     /**
      * 單一品項目前是否在廚房清單上；不在（已完成、已取消、用餐已取消、讀不到）回空。
-     * 使用獨立交易：推播監聽器在「提交後」執行，原交易的資源仍綁定，不能加入。
+     * 推播監聽器在「提交後」呼叫：沿用原交易仍綁定的同一條連線讀取已提交的資料，不另開交易，
+     * 所以一個請求同一時間只佔一條連線（待決 #31）。這裡只讀不寫（提交後的寫入不會被提交）。
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public Optional<StationItem> findOnBoard(long orderItemId) {
         return build(items.findKitchenRow(orderItemId)).stream().findFirst();
     }
 
-    /** 某張訂單目前在廚房清單上的品項（推播「訂單送出」用）。 */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    /** 某張訂單目前在廚房清單上的品項（推播「訂單送出」用；連線與交易同 {@link #findOnBoard}）。 */
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public List<StationItem> findOnBoardByOrder(long orderId) {
         List<Long> ids = items.findByOrder(orderId).stream().map(OrderItem::getId).toList();
         return ids.isEmpty() ? List.of() : build(ids.stream().flatMap(id -> items.findKitchenRow(id).stream()).toList());

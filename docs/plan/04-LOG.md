@@ -30,6 +30,16 @@
 
 ---
 
+## 2026-12-14　健檢 #31 套用：一個請求只佔一條連線（選項 A′）
+- 做了：12-14 我問「是否推送 B～O、並依序套用六個試做補丁」，使用者回覆「繼續阿」，我視為同意。B～O 已推送（GitHub main 為 0a72a05）。這是六項中的第 1 項：套用 12-12 試做的補丁，補丁的 SHA256 與 D: 備份區的副本相同，內容與試做一致。
+  - order：KitchenQueryService 的 findOnBoard、findOnBoardByOrder 由 REQUIRES_NEW 改為 SUPPORTS。提交後的推播沿用原交易仍綁定的連線讀取，不另開交易。
+  - table：帳單號改用 INSERT … ON DUPLICATE KEY UPDATE 加 SELECT … FOR UPDATE，在呼叫者的交易裡完成建立與遞增；刪除 DailySequenceInitializer，原檔可從 git 歷史找回。
+- 動到的程式碼：src/main/java/restaurant_pos/order/KitchenQueryService.java（修改）；src/main/java/restaurant_pos/table/DailySequence.java、DailySequenceRepository.java、DailySequenceService.java（修改）、DailySequenceInitializer.java（刪除）；src/test/java/restaurant_pos/order/SingleConnectionPoolTest.java（新增）。
+- 決定：依使用者同意套用；待決 #31 的「決定」欄留給使用者填。
+- 待決：#31（決定欄留空）。
+- 測試：編譯通過。完整測試在六項都套用後一起跑，結果另記一筆。
+- 下一步：套用 P1-2。
+
 ## 2026-12-13　健檢：六個試做補丁合併驗證與 #28 選項 A 試做（暫存副本，未套用）
 - 做了：把 #31（選項 A′）、P1-2、P2-8、#27、#28 選項 A、V13 六個補丁依序套用到目前的 HEAD，跑完整測試。沒有改專案的程式與測試。
   - 六個補丁依序都能乾淨套用。合併後完整測試 846/846（原有 839 個，加上 P1-2 的 2 個、#31 的 3 個、V13 的 2 個新測試），72 個類別，3 分 25 秒，只建立 1 個 MySQL 容器。

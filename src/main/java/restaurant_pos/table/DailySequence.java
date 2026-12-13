@@ -6,7 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 
-/** 每日帳單號流水：營業日為主鍵，悲觀鎖遞增；取消不回收。 */
+/** 每日帳單號流水：營業日為主鍵；建立與遞增見 {@link DailySequenceRepository#increment}；取消不回收。 */
 @Entity
 @Table(name = "daily_sequence")
 public class DailySequence {
@@ -26,8 +26,4 @@ public class DailySequence {
         this.lastValue = 0;
     }
 
-    public int next() {
-        lastValue++;
-        return lastValue;
-    }
 }
