@@ -30,6 +30,14 @@
 
 ---
 
+## 2026-12-14　健檢 #28 套用：刪除依賴 Spring 載入順序的那一行斷言（選項 A）
+- 做了：六項中的第 5 項，依使用者 12-14 的同意套用 12-13 試做的補丁。補丁的 SHA256 與 D: 備份區的副本相同。刪除 QrTicketAndFilePortTest 中「print.log 記錄器不進 pos.log 與主控台」那一行斷言。同一件事由 LogRotationTest 的「print_log記錄器不進pos_log」在 Spring 載入的日誌設定下斷言，涵蓋範圍不變。
+- 動到的程式碼：src/test/java/restaurant_pos/print/QrTicketAndFilePortTest.java（修改，−1）。
+- 決定：依使用者同意套用；這會刪除已確認測試的一行斷言（03-BOUNDARIES §5），所以只在使用者同意後執行。待決 #28 的「決定」欄留給使用者填。
+- 待決：#28（決定欄留空）。
+- 測試：在專案上單獨執行這個類別 3／3 通過（原本 3 個中有 1 個失敗）。完整測試在六項都套用後一起跑。
+- 下一步：套用 V13 索引。
+
 ## 2026-12-14　健檢 #27 套用：時區測試跑完後還原時區（N2）
 - 做了：六項中的第 4 項，依使用者 12-14 的同意套用 12-13 試做的補丁。補丁的 SHA256 與 D: 備份區的副本相同。TimeZoneRoundTripTest 加上 @AfterAll，全部測完後把 JVM 時區還原成類別載入前的時區，不再把台北時區留給之後的測試。斷言不動。
 - 動到的程式碼：src/test/java/restaurant_pos/shared/TimeZoneRoundTripTest.java（修改，+7）。

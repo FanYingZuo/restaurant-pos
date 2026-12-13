@@ -55,6 +55,5 @@ class QrTicketAndFilePortTest {
         String message = appender.list.get(0).getFormattedMessage();
         assertThat(message).startsWith("[QR] RECEIPT\n").contains("桌號 A1").contains("#t=****");
         assertThat(message.contains("test-token-xxxx")).as("print.log 不得含 token").isFalse();
-        assertThat(logger.isAdditive()).as("print.log 記錄器不進 pos.log 與主控台").isFalse();
     }
 }
