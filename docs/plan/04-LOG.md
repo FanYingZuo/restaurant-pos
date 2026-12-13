@@ -30,6 +30,15 @@
 
 ---
 
+## 2026-12-14　健檢 P2-3 套用：V13 為 checkout 加營業日索引（D6）
+- 做了：六項中的第 6 項，依使用者 12-14 的同意套用 12-13 試做的補丁。補丁的 SHA256 與 D: 備份區的副本相同。新增 V13 遷移檔，只有一行 CREATE INDEX，建立 checkout 的（營業日，狀態）索引，不改資料表與資料；新增 MigrationV13Test。
+  - 注意：V13 一旦在正式資料庫執行過就不能再修改，之後要調整只能再加新的遷移檔。下次啟動後端時，Flyway 會自動套用 V13（12-13 的升級驗證：3 年資料約 0.77 秒）。
+- 動到的程式碼：src/main/resources/db/migration/V13__checkout_report_index.sql（新增）；src/test/java/restaurant_pos/shared/MigrationV13Test.java（新增）。
+- 決定：依使用者同意套用。01-PLAN §4.3 的「索引後補」清單要不要補上這個索引（待決 #32 的 A 或 B）仍由使用者決定，01-PLAN 由使用者修改；#32 的「決定」欄留空。
+- 待決：#32（決定欄留空）。
+- 測試：編譯通過。完整測試在六項都套用後一起跑。
+- 下一步：啟動 Docker 跑完整測試，通過後推送。
+
 ## 2026-12-14　健檢 #28 套用：刪除依賴 Spring 載入順序的那一行斷言（選項 A）
 - 做了：六項中的第 5 項，依使用者 12-14 的同意套用 12-13 試做的補丁。補丁的 SHA256 與 D: 備份區的副本相同。刪除 QrTicketAndFilePortTest 中「print.log 記錄器不進 pos.log 與主控台」那一行斷言。同一件事由 LogRotationTest 的「print_log記錄器不進pos_log」在 Spring 載入的日誌設定下斷言，涵蓋範圍不變。
 - 動到的程式碼：src/test/java/restaurant_pos/print/QrTicketAndFilePortTest.java（修改，−1）。
