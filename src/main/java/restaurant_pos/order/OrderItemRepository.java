@@ -22,11 +22,11 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
     @Query("SELECT i FROM OrderItem i WHERE i.id = :id")
     Optional<OrderItem> lockById(@Param("id") Long id);
 
-    /** 廚房清單：指定站別與狀態的正式單品項，連同其訂單（依品項編號遞增）。一次查詢。 */
+    /** 廚房清單：指定站別與狀態、屬於指定用餐紀錄的正式單品項，連同其訂單（依品項編號遞增）。一次查詢。 */
     @Query("SELECT i, o FROM OrderItem i, DiningOrder o WHERE i.orderId = o.id AND o.batchNo IS NOT NULL "
-            + "AND i.station = :station AND i.status IN :statuses ORDER BY i.id")
+            + "AND i.station = :station AND i.status IN :statuses AND i.sessionId IN :sessionIds ORDER BY i.id")
     List<Object[]> findKitchenRows(@Param("station") restaurant_pos.shared.model.Station station,
-            @Param("statuses") Collection<ItemStatus> statuses);
+            @Param("statuses") Collection<ItemStatus> statuses, @Param("sessionIds") Collection<Long> sessionIds);
 
     @Query("SELECT i, o FROM OrderItem i, DiningOrder o WHERE i.orderId = o.id AND o.batchNo IS NOT NULL AND i.id = :id")
     List<Object[]> findKitchenRow(@Param("id") Long id);

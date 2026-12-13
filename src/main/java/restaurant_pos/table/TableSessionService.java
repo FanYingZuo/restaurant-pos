@@ -187,6 +187,15 @@ public class TableSessionService {
     }
 
     /**
+     * 廚房清單會列出的用餐紀錄編號：使用中，或該營業日已結束（先付後吃）。一次查詢。
+     * 供 order 模組在 SQL 裡先篩掉前幾個營業日留下的品項。
+     */
+    @Transactional(readOnly = true)
+    public List<Long> kitchenSessionIds(LocalDate businessDate) {
+        return sessions.findKitchenSessionIds(businessDate);
+    }
+
+    /**
      * 批次取得廚房清單需要的用餐紀錄資訊（固定 2 次查詢，不在迴圈內逐筆查詢）。
      * 供 order 模組組合廚房清單；已刪除桌位的桌號仍會回傳。
      */

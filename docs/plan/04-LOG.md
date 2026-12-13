@@ -30,6 +30,14 @@
 
 ---
 
+## 2026-12-14　健檢 P1-2 套用：KDS 清單改在 SQL 裡篩選
+- 做了：六項中的第 2 項，依使用者 12-14 的同意套用 12-12 試做的補丁。補丁的 SHA256 與 D: 備份區的副本相同，疊在 #31 之上可以乾淨套用。廚房清單先向 table 模組取會列出的用餐紀錄編號（使用中，或今天已結束），再在品項查詢加上 session_id IN 條件，前幾個營業日留下的品項不再載入。onBoard() 保留作安全網，營業日只算一次。
+- 動到的程式碼：src/main/java/restaurant_pos/order/KitchenQueryService.java、OrderItemRepository.java（修改）；src/main/java/restaurant_pos/table/TableSessionRepository.java、TableSessionService.java（修改）；src/test/java/restaurant_pos/kds/KitchenListResidualTest.java（新增）。
+- 決定：依使用者同意套用（跨 order、table 模組）。
+- 待決：無。
+- 測試：編譯通過。完整測試在六項都套用後一起跑。
+- 下一步：套用 P2-8。
+
 ## 2026-12-14　健檢 #31 套用：一個請求只佔一條連線（選項 A′）
 - 做了：12-14 我問「是否推送 B～O、並依序套用六個試做補丁」，使用者回覆「繼續阿」，我視為同意。B～O 已推送（GitHub main 為 0a72a05）。這是六項中的第 1 項：套用 12-12 試做的補丁，補丁的 SHA256 與 D: 備份區的副本相同，內容與試做一致。
   - order：KitchenQueryService 的 findOnBoard、findOnBoardByOrder 由 REQUIRES_NEW 改為 SUPPORTS。提交後的推播沿用原交易仍綁定的連線讀取，不另開交易。

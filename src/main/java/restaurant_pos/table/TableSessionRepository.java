@@ -1,6 +1,7 @@
 package restaurant_pos.table;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,11 @@ public interface TableSessionRepository extends JpaRepository<TableSession, Long
 
     @Query("SELECT s FROM TableSession s WHERE s.occupyingTableId IN :tableIds")
     List<TableSession> findOccupyingIn(@Param("tableIds") Collection<Long> tableIds);
+
+    /** 廚房清單會列出的用餐紀錄編號：使用中，或指定營業日已結束（走 idx_table_session_status）。 */
+    @Query("SELECT s.id FROM TableSession s WHERE s.status = restaurant_pos.table.SessionStatus.OPEN "
+            + "OR (s.status = restaurant_pos.table.SessionStatus.CLOSED AND s.businessDate = :businessDate)")
+    List<Long> findKitchenSessionIds(@Param("businessDate") LocalDate businessDate);
 
     /** 待重新結帳的用餐紀錄：使用中且標記待重新結帳。 */
     @Query("SELECT s FROM TableSession s WHERE s.pendingRecheckout = true AND s.status = "

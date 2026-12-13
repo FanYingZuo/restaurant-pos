@@ -20,7 +20,8 @@ import restaurant_pos.table.TableSessionService.KitchenSessionView;
  *
  * <p>清單規則：站別符合；待處理或製作中；屬於正式單（草稿不列）；用餐紀錄為使用中，或<b>今天營業日已結束</b>
  * （先付後吃）；已取消不列；依品項編號遞增。
- * 一次查詢取回品項與訂單、一次取選項、批次取桌號——固定次數，不在迴圈內逐筆查詢。
+ * 先向 table 模組取會列出的用餐紀錄編號，在 SQL 裡就篩掉前幾個營業日留下的品項；
+ * 再一次查詢取回品項與訂單、一次取選項、批次取桌號——固定次數，不在迴圈內逐筆查詢。
  */
 @Service
 public class KitchenQueryService {
@@ -55,7 +56,13 @@ public class KitchenQueryService {
 
     @Transactional(readOnly = true)
     public List<KitchenItem> list(Station station) {
-        return build(items.findKitchenRows(station, ON_BOARD)).stream().map(StationItem::item).toList();
+        LocalDate today = time.today(); // 只算一次：SQL 篩選與 onBoard() 用同一個營業日
+        List<Long> sessionIds = sessions.kitchenSessionIds(today);
+        if (sessionIds.isEmpty()) {
+            return List.of();
+        }
+        return build(items.findKitchenRows(station, ON_BOARD, sessionIds), today).stream().map(StationItem::item)
+                .toList();
     }
 
     /**
@@ -76,6 +83,10 @@ public class KitchenQueryService {
     }
 
     private List<StationItem> build(List<Object[]> rows) {
+        return rows.isEmpty() ? List.of() : build(rows, time.today());
+    }
+
+    private List<StationItem> build(List<Object[]> rows, LocalDate today) {
         if (rows.isEmpty()) {
             return List.of();
         }
@@ -84,7 +95,6 @@ public class KitchenQueryService {
                 .collect(Collectors.groupingBy(OrderItemModifier::getOrderItemId));
         Map<Long, KitchenSessionView> sessionViews = sessions.kitchenViews(
                 rows.stream().map(r -> ((OrderItem) r[0]).getSessionId()).distinct().toList());
-        LocalDate today = time.today();
 
         return rows.stream().map(r -> {
             OrderItem i = (OrderItem) r[0];
