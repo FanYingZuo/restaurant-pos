@@ -34,14 +34,35 @@ describe('桌位看板', () => {
     ])
   })
 
-  it('只替使用中的桌取小計；單桌失敗不影響其他桌', async () => {
-    const request = vi.fn(async (_m: string, path: string) => {
-      if (path.endsWith('/12')) throw new ApiError('network', null, null, 'trace-x')
-      return { subtotal: 440 }
-    })
+  it('使用中的桌一次取小計', async () => {
+    const request = vi.fn(async (_m: string, _path: string) => [
+      { sessionId: 11, subtotal: 440 },
+      { sessionId: 12, subtotal: 0 },
+    ])
     const subtotals = await loadSubtotals({ request } as never, [table(1, null), table(2, 11), table(3, 12)])
-    expect(request.mock.calls.map((c) => c[1])).toEqual(['/api/pos/sessions/11', '/api/pos/sessions/12'])
-    expect(subtotals).toEqual({ 11: 440 })
+    expect(request.mock.calls).toEqual([['GET', '/api/pos/sessions/subtotals?ids=11,12']])
+    expect(subtotals).toEqual({ 11: 440, 12: 0 })
+  })
+
+  it('沒有使用中的桌不發請求', async () => {
+    const request = vi.fn()
+    await expect(loadSubtotals({ request } as never, [table(1, null)])).resolves.toEqual({})
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('每 100 桌一個請求；一批失敗不影響其他批', async () => {
+    const tables = Array.from({ length: 150 }, (_, i) => table(i + 1, 1000 + i))
+    const idsOf = (path: string) => path.split('ids=')[1].split(',').map(Number)
+    const request = vi.fn(async (_m: string, path: string) => {
+      const ids = idsOf(path)
+      if (ids[0] === 1000) throw new ApiError('network', null, null, 'trace-x')
+      return ids.map((sessionId) => ({ sessionId, subtotal: 5 }))
+    })
+    const subtotals = await loadSubtotals({ request } as never, tables)
+    expect(request.mock.calls.map((c) => idsOf(c[1]).length)).toEqual([100, 50])
+    expect(Object.keys(subtotals)).toHaveLength(50)
+    expect(subtotals[1100]).toBe(5)
+    expect(subtotals[1000]).toBeUndefined()
   })
 
   it('版面大小涵蓋所有桌位', () => {

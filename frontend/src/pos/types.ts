@@ -16,6 +16,12 @@ export interface SessionSummary {
   pendingRecheckout: boolean
 }
 
+/** 看板小計（listSessionSubtotals）的一筆。 */
+export interface SessionSubtotal {
+  sessionId: number
+  subtotal: number
+}
+
 export interface TableView {
   id: number
   tableNo: string

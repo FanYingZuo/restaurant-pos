@@ -1,10 +1,12 @@
 import type { ApiClient } from '../../shared/api/client'
 import { ApiError } from '../../shared/api/errors'
 import { toFailure, type Failure } from '../../shared/ui/failure'
-import type { SessionSummary, TableView } from '../types'
+import type { SessionSubtotal, SessionSummary, TableView } from '../types'
 
 const MIN_SCALE = 0.3
 const MAX_SCALE = 3
+/** 看板小計 API 一次最多查詢的用餐紀錄數（合約 1.3.0）。 */
+const SUBTOTAL_BATCH = 100
 
 export async function loadBoard(client: ApiClient) {
   const [tables, pending] = await Promise.all([
@@ -14,16 +16,21 @@ export async function loadBoard(client: ApiClient) {
   return { tables, pending }
 }
 
-/** 使用中桌的小計（用餐紀錄編號 → 金額）；取不到的桌不列。 */
+/**
+ * 使用中桌的小計（用餐紀錄編號 → 金額），以看板小計 API 一次查詢；超過上限時每 SUBTOTAL_BATCH 桌一個請求。
+ * 取不到的桌不列。
+ */
 export async function loadSubtotals(client: ApiClient, tables: TableView[]) {
   const sessions = tables.flatMap((table) => (table.session ? [table.session.id] : []))
+  const batches: number[][] = []
+  for (let i = 0; i < sessions.length; i += SUBTOTAL_BATCH) batches.push(sessions.slice(i, i + SUBTOTAL_BATCH))
   const results = await Promise.allSettled(
-    sessions.map((id) => client.request<{ subtotal: number }>('GET', `/api/pos/sessions/${id}`)),
+    batches.map((ids) => client.request<SessionSubtotal[]>('GET', `/api/pos/sessions/subtotals?ids=${ids.join(',')}`)),
   )
   const subtotals: Record<number, number> = {}
-  results.forEach((result, i) => {
-    if (result.status === 'fulfilled') subtotals[sessions[i]] = result.value.subtotal
-  })
+  for (const result of results) {
+    if (result.status === 'fulfilled') for (const row of result.value) subtotals[row.sessionId] = row.subtotal
+  }
   return subtotals
 }
 
