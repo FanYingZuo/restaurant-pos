@@ -30,6 +30,17 @@
 
 ---
 
+## 2026-12-14　健檢 P2-8 套用：測試改用共用 MySQL 容器（待決 #30 選項 A）
+- 做了：六項中的第 3 項，依使用者 12-14 的同意套用 12-13 試做的補丁。補丁的 SHA256 與 D: 備份區的副本相同，內容與試做一致。只改測試與測試資源：
+  - MigrationV1Test、TimeZoneRoundTripTest 不再自備 MySQL 容器，改在共用容器裡各自建立全新的空資料庫（新增 SharedMySql）。斷言一行不動，MigrationV1Test 仍從空資料庫開始跑 migration。
+  - 新增 src/test/resources/spring.properties，把 Spring 測試 context 快取上限設為 2。
+  - 資料庫帳密在執行時才向容器取得，程式碼裡沒有任何帳密值。
+- 動到的程式碼：src/test/java/restaurant_pos/shared/MigrationV1Test.java、TimeZoneRoundTripTest.java（修改）；src/test/java/restaurant_pos/support/SharedMySql.java、src/test/resources/spring.properties（新增）。
+- 決定：依使用者同意套用；待決 #30 的「決定」欄留給使用者填。
+- 待決：#30（決定欄留空）。
+- 測試：編譯通過。完整測試在六項都套用後一起跑。
+- 下一步：套用 #27。
+
 ## 2026-12-14　健檢 P1-2 套用：KDS 清單改在 SQL 裡篩選
 - 做了：六項中的第 2 項，依使用者 12-14 的同意套用 12-12 試做的補丁。補丁的 SHA256 與 D: 備份區的副本相同，疊在 #31 之上可以乾淨套用。廚房清單先向 table 模組取會列出的用餐紀錄編號（使用中，或今天已結束），再在品項查詢加上 session_id IN 條件，前幾個營業日留下的品項不再載入。onBoard() 保留作安全網，營業日只算一次。
 - 動到的程式碼：src/main/java/restaurant_pos/order/KitchenQueryService.java、OrderItemRepository.java（修改）；src/main/java/restaurant_pos/table/TableSessionRepository.java、TableSessionService.java（修改）；src/test/java/restaurant_pos/kds/KitchenListResidualTest.java（新增）。

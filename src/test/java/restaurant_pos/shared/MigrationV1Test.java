@@ -7,24 +7,23 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import restaurant_pos.support.SharedMySql;
 
 /**
  * 卡 0.2 必測：遷移成功（MySQL 8、Flyway V1）。
  * 欄位與約束依 docs/plan/01-PLAN.md §4.2、§4.3；欄位草擬經使用者審定（待決 #5 選項 A）。
  */
-@Testcontainers
 @SpringBootTest
 class MigrationV1Test {
 
-    @Container
-    @ServiceConnection
-    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        SharedMySql.useFreshDatabase(registry, "migration_v1_test"); // 共用容器裡的全新空資料庫（健檢 P2-8）
+    }
 
     @Autowired
     JdbcTemplate jdbc;

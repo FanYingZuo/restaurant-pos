@@ -11,19 +11,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import restaurant_pos.support.SharedMySql;
 
 /**
  * 卡 0.3 必測：JDBC 與 Hibernate 時區 UTC，寫入讀出不位移（docs/plan/01-PLAN.md §4.3）。
  * 測試 JVM 預設時區刻意設為非 UTC，才測得出位移。
  */
-@Testcontainers
 @SpringBootTest
 class TimeZoneRoundTripTest {
 
@@ -33,9 +31,10 @@ class TimeZoneRoundTripTest {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Taipei"));
     }
 
-    @Container
-    @ServiceConnection
-    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        SharedMySql.useFreshDatabase(registry, "time_zone_test"); // 共用容器裡的全新空資料庫（健檢 P2-8）
+    }
 
     static final AtomicInteger SEQ = new AtomicInteger();
 
