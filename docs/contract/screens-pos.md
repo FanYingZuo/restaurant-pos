@@ -38,7 +38,7 @@
 | 操作 | API | 使用的回應欄位 |
 | --- | --- | --- |
 | 載入版面與桌況 | `listTables` GET /api/pos/tables | `id`、`tableNo`、`shape`、`width`、`height`、`x`、`y`、`area`、`inUse`、`session`（`id`、`billNo`、`status`、`guestCount`、`checkoutInProgress`、`pendingRecheckout`） |
-| 使用中桌的小計 | `getSessionDetail` GET /api/pos/sessions/{sessionId} | `subtotal`（每個使用中桌各呼叫一次，不新增看板摘要 API） |
+| 使用中桌的小計 | `listSessionSubtotals` GET /api/pos/sessions/subtotals?ids=… | `sessionId`、`subtotal`（所有使用中桌一次查詢，每 100 桌一個請求；合約 1.3.0 起取代每桌各呼叫一次 `getSessionDetail`） |
 | 待重新結帳清單 | `listPendingRecheckout` GET /api/pos/sessions/pending-recheckout | `id`、`tableNo`、`billNo`、`guestCount` |
 
 **互動**：點空桌 → P3 開桌；點使用中桌 → P5 用餐詳情；點待重新結帳項目 → P5（只能做結帳相關操作）。
