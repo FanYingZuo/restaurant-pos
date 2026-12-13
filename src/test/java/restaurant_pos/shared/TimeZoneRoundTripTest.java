@@ -7,6 +7,7 @@ import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +51,12 @@ class TimeZoneRoundTripTest {
     @AfterEach
     void restoreTimeZone() {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Taipei"));
+    }
+
+    /** 全部測完後還原 JVM 原本的時區，不把台北時區留給同一個 JVM 之後的測試（待決 #27）。 */
+    @AfterAll
+    static void restoreOriginalTimeZone() {
+        TimeZone.setDefault(ORIGINAL);
     }
 
     private TransactionTemplate tx() {
