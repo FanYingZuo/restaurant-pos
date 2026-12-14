@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { DEVICE_APP } from '../../shared/device/deviceApp'
 import PinActionDialog from '../../shared/pin/PinActionDialog.vue'
 import ErrorNotice from '../../shared/ui/ErrorNotice.vue'
+import ReprintButton from '../print/ReprintButton.vue'
 import { ITEM_STATUS_LABELS, type ActionOutcome } from '../sessions/detail'
 import { createCheckoutFlow, parseAmount, PAYMENT_STATUS_LABELS, type Payment } from './checkout'
 
@@ -176,6 +177,7 @@ onMounted(flow.load)
       <pre v-if="state.receipt">{{ state.receipt }}</pre>
 
       <template v-if="bill.status === 'COMPLETED'">
+        <ReprintButton kind="receipt" :id="bill.id" />
         <p class="warning">離開此頁後，目前無法再找回這張帳單作廢。需要作廢請在這裡操作。</p>
         <p><button type="button" :disabled="state.busy" @click="askVoid">作廢帳單</button></p>
       </template>

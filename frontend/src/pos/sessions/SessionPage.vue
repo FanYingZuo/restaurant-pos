@@ -6,6 +6,7 @@ import ErrorNotice from '../../shared/ui/ErrorNotice.vue'
 import { formatTime } from '../clock/clock'
 import ItemDialog from '../ordering/ItemDialog.vue'
 import { selectionFrom, type ItemInput, type MenuItem } from '../ordering/selection'
+import ReprintButton from '../print/ReprintButton.vue'
 import { parseGuestCount } from '../tables/tables'
 import {
   canCancelOrder,
@@ -147,6 +148,7 @@ onMounted(flow.load)
           <span v-else>QR 有效到 {{ formatTime(session.qrExpiresAt) }}</span>
           <button type="button" @click="showQr = !showQr">{{ showQr ? '隱藏 QR' : '顯示 QR' }}</button>
         </div>
+        <ReprintButton kind="qr" :id="sessionId" />
         <SessionQr v-if="showQr" :session-id="sessionId" />
       </template>
 

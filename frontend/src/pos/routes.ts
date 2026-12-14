@@ -9,6 +9,7 @@ import TableLayoutPage from './admin/TableLayoutPage.vue'
 import CheckoutPage from './checkout/CheckoutPage.vue'
 import ClockPage from './clock/ClockPage.vue'
 import OrderPage from './ordering/OrderPage.vue'
+import PrintProblemsPage from './print/PrintProblemsPage.vue'
 import ReportsPage from './reports/ReportsPage.vue'
 import SessionPage from './sessions/SessionPage.vue'
 
@@ -26,4 +27,5 @@ export const POS_PAGES: RouteRecordRaw[] = [
   { path: '/admin/tables', component: TableLayoutPage, meta: { unlock: 'TABLE_LAYOUT' } },
   { path: '/admin/menu', component: MenuAdminPage },
   { path: '/admin/devices', component: DevicesPage, meta: { unlock: 'DEVICE_MANAGE' } },
+  { path: '/print-problems', component: PrintProblemsPage },
 ]

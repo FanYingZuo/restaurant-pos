@@ -12,6 +12,7 @@ import TableLayoutPage from './admin/TableLayoutPage.vue'
 import CheckoutPage from './checkout/CheckoutPage.vue'
 import ClockPage from './clock/ClockPage.vue'
 import OrderPage from './ordering/OrderPage.vue'
+import PrintProblemsPage from './print/PrintProblemsPage.vue'
 import ReportsPage from './reports/ReportsPage.vue'
 import SessionPage from './sessions/SessionPage.vue'
 
@@ -38,6 +39,7 @@ describe('POS 頁面路徑', () => {
     ['/admin/tables', TableLayoutPage],
     ['/admin/menu', MenuAdminPage],
     ['/admin/devices', DevicesPage],
+    ['/print-problems', PrintProblemsPage],
   ])('%s 開得到對應畫面', (path, page) => {
     expect(router.resolve(path).matched[0]?.components?.default).toBe(page)
   })
@@ -54,6 +56,7 @@ describe('POS 頁面路徑', () => {
     ['/admin/tables', 'TABLE_LAYOUT'],
     ['/admin/menu', undefined],
     ['/admin/devices', 'DEVICE_MANAGE'],
+    ['/print-problems', undefined],
   ])('%s 需要的管理者解鎖功能：%s', (path, unlock) => {
     expect(router.resolve(path).meta.unlock).toBe(unlock)
   })
