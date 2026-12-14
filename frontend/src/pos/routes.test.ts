@@ -5,6 +5,7 @@ import { POS_PAGES } from './routes'
 import CheckoutPage from './checkout/CheckoutPage.vue'
 import ClockPage from './clock/ClockPage.vue'
 import OrderPage from './ordering/OrderPage.vue'
+import ReportsPage from './reports/ReportsPage.vue'
 import SessionPage from './sessions/SessionPage.vue'
 
 const Empty = { render: () => null }
@@ -22,6 +23,7 @@ describe('POS 頁面路徑', () => {
     ['/sessions/1', SessionPage],
     ['/sessions/25/order', OrderPage],
     ['/sessions/308/checkout', CheckoutPage],
+    ['/reports', ReportsPage],
   ])('%s 開得到對應畫面', (path, page) => {
     expect(router.resolve(path).matched[0]?.components?.default).toBe(page)
   })
