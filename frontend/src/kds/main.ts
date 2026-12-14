@@ -1,14 +1,14 @@
 import { createApp } from 'vue'
 import { createWebHistory } from 'vue-router'
 import { createDeviceApp, DEVICE_APP } from '../shared/device/deviceApp'
-import HomePage from '../shared/device/HomePage.vue'
 import PairPage from '../shared/device/PairPage.vue'
 import App from './App.vue'
+import KdsBoardPage from './KdsBoardPage.vue'
 
 const device = createDeviceApp('kds', {
   storage: window.localStorage,
   history: createWebHistory('/kds/'),
-  homePage: HomePage,
+  homePage: KdsBoardPage,
   pairPage: PairPage,
 })
 
