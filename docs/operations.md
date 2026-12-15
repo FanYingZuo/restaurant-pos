@@ -129,4 +129,4 @@ npm run build      # 型別檢查＋打包到 frontend/dist/
 - 後端用其他埠號時，啟動前端前設定環境變數 `POS_DEV_BACKEND`（只接受本機 http 網址）。PowerShell：`$env:POS_DEV_BACKEND = "http://127.0.0.1:18080"`；後端以 `SERVER_PORT=18080` 啟動。
 - 裝置配對：未配對時 POS 與廚房會自動到 `/pos/pair`、`/kds/pair`。憑證存在瀏覽器的本機儲存（POS、廚房分開）；清除網站資料後需重新配對。
 - 開發伺服器預設只開放本機。要用平板或手機測試時用 `npm run dev -- --host`，並把後端的 `POS_BASE_URL` 設為裝置連得到的前端網址（QR 網址與 WebSocket 來源用它）。開放後同一區域網路的裝置都連得到系統，測完請關閉。
-- 前端原始碼資料夾不要命名為 `print`、`data`、`images`、`logs`（`.gitignore` 會忽略任何位置的同名資料夾）。
+- `.gitignore` 的 `/logs/`、`/data/`、`/images/`、`/print/` 只忽略專案根目錄的執行期資料夾；原始碼用同名資料夾（例如 `frontend/src/pos/print/`）照常納入版控。

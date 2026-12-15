@@ -60,12 +60,14 @@ async function confirmPin(pin: string) {
 
     <template v-if="state.preview">
       <table v-if="current">
-        <tr><td>營業日</td><td>{{ state.preview.view.businessDate }}</td></tr>
-        <tr><td>備用金</td><td class="num">${{ state.preview.view.reserveFund }}</td></tr>
-        <tr><td>現金入帳</td><td class="num">${{ state.preview.view.cashReceived }}</td></tr>
-        <tr><td>預期現金</td><td class="num">${{ state.preview.view.expectedCash }}</td></tr>
-        <tr><td>實點現金</td><td class="num">${{ state.preview.view.countedCash }}</td></tr>
-        <tr class="total"><td>差額</td><td class="num">{{ differenceText(state.preview.view.difference) }}</td></tr>
+        <tbody>
+          <tr><td>營業日</td><td>{{ state.preview.view.businessDate }}</td></tr>
+          <tr><td>備用金</td><td class="num">${{ state.preview.view.reserveFund }}</td></tr>
+          <tr><td>現金入帳</td><td class="num">${{ state.preview.view.cashReceived }}</td></tr>
+          <tr><td>預期現金</td><td class="num">${{ state.preview.view.expectedCash }}</td></tr>
+          <tr><td>實點現金</td><td class="num">${{ state.preview.view.countedCash }}</td></tr>
+          <tr class="total"><td>差額</td><td class="num">{{ differenceText(state.preview.view.difference) }}</td></tr>
+        </tbody>
       </table>
       <p v-else class="warning">輸入已變更，請重新試算後再存檔。</p>
       <button type="button" class="primary" :disabled="!current || state.busy" @click="asking = true">
