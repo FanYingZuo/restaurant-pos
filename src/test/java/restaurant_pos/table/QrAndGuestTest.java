@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.google.zxing.BinaryBitmap;
+import com.google.zxing.DecodeHintType;
 import com.google.zxing.MultiFormatReader;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
@@ -60,9 +61,14 @@ class QrAndGuestTest extends TableTestBase {
         return open(table(tableNo), guests).get("id").asLong();
     }
 
+    /**
+     * 解碼伺服器產生的 QR 圖（待決 #33 選 A）：電腦產生、沒有背景的純條碼，用 PURE_BARCODE 模式。
+     * ZXing 預設的定位偵測對約 1～2% 的隨機 token 會偶發找不到 QR，與圖的內容無關。
+     */
     private static String decode(byte[] png) throws Exception {
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
-        return new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(image)))).getText();
+        BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(image)));
+        return new MultiFormatReader().decode(bitmap, Map.of(DecodeHintType.PURE_BARCODE, Boolean.TRUE)).getText();
     }
 
     private String tokenOf(long sessionId) {
