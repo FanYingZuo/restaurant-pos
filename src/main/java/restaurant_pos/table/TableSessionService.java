@@ -114,6 +114,27 @@ public class TableSessionService {
         return SessionSummary.of(s, tableNo, now);
     }
 
+    /**
+     * 批次取得用餐紀錄摘要（固定 2 次查詢，不在迴圈內逐筆查詢）。供 checkout 模組的今日帳單取桌號與帳單號；
+     * 已刪除桌位的桌號仍會回傳；不存在的編號不在結果中。
+     */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, SessionSummary> summaries(java.util.Collection<Long> sessionIds) {
+        java.util.Map<Long, SessionSummary> result = new java.util.HashMap<>();
+        if (sessionIds.isEmpty()) {
+            return result;
+        }
+        List<TableSession> found = sessions.findAllById(sessionIds);
+        java.util.Map<Long, String> tableNos = new java.util.HashMap<>();
+        tables.findAllById(found.stream().map(TableSession::getTableId).distinct().toList())
+                .forEach(t -> tableNos.put(t.getId(), t.getTableNo()));
+        Instant now = time.now();
+        for (TableSession s : found) {
+            result.put(s.getId(), SessionSummary.of(s, tableNos.getOrDefault(s.getTableId(), ""), now));
+        }
+        return result;
+    }
+
     /** QR 圖片：網址＝公開基底網址（去結尾斜線）＋訂單路徑＋用餐紀錄編號＋「#t=」token。只有使用中可取得。 */
     @Transactional(readOnly = true)
     public byte[] qrImage(long sessionId) {

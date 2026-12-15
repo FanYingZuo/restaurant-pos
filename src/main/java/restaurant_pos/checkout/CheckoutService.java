@@ -2,6 +2,7 @@ package restaurant_pos.checkout;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import restaurant_pos.checkout.CheckoutDtos.ChargeView;
 import restaurant_pos.checkout.CheckoutDtos.CheckoutLineView;
+import restaurant_pos.checkout.CheckoutDtos.CheckoutListView;
+import restaurant_pos.checkout.CheckoutDtos.CheckoutSummaryView;
 import restaurant_pos.checkout.CheckoutDtos.CheckoutView;
 import restaurant_pos.checkout.CheckoutDtos.PaymentView;
 import restaurant_pos.checkout.CheckoutDtos.ReceiptLineView;
@@ -391,6 +394,29 @@ public class CheckoutService {
         return new ReceiptView(storeName, tableNo, billNo, checkout.getStatus(), checkout.getCompletedAt(),
                 lineViews, checkout.getSubtotal(), chargeRows.stream().map(ChargeView::of).toList(),
                 checkout.getTotal(), paymentViews, change, text);
+    }
+
+    // ---- 13.12 今日帳單（待決 #25 選 A） ----
+
+    /**
+     * 指定營業日（null 為今天）的所有帳單，四種狀態都列出、依編號遞增；桌號與帳單號由 table 模組批次取得。
+     * 查詢次數固定，不隨帳單數增加。{@code voidable} 與作廢的狀態條件相同：已完成且為今天營業日。
+     */
+    @Transactional(readOnly = true)
+    public CheckoutListView list(LocalDate businessDate) {
+        LocalDate today = time.today();
+        LocalDate date = businessDate == null ? today : businessDate;
+        List<Checkout> found = checkouts.findByBusinessDateOrderByIdAsc(date);
+        Map<Long, SessionSummary> summaries = sessions.summaries(
+                found.stream().map(Checkout::getSessionId).distinct().toList());
+        List<CheckoutSummaryView> rows = found.stream().map(c -> {
+            SessionSummary s = summaries.get(c.getSessionId());
+            boolean voidable = c.getStatus() == CheckoutStatus.COMPLETED && c.getBusinessDate().equals(today);
+            return new CheckoutSummaryView(c.getId(), c.getSessionId(), s == null ? "" : s.tableNo(),
+                    s == null ? "" : s.billNo(), c.getStatus(), c.getTotal(), c.getCreatedAt(), c.getCompletedAt(),
+                    voidable);
+        }).toList();
+        return new CheckoutListView(date, rows);
     }
 
     // ---- 共用 ----

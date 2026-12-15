@@ -9,6 +9,7 @@ import EmployeesPage from './admin/EmployeesPage.vue'
 import MenuAdminPage from './admin/MenuAdminPage.vue'
 import ShiftsPage from './admin/ShiftsPage.vue'
 import TableLayoutPage from './admin/TableLayoutPage.vue'
+import BillsPage from './bills/BillsPage.vue'
 import CheckoutPage from './checkout/CheckoutPage.vue'
 import ClockPage from './clock/ClockPage.vue'
 import OrderPage from './ordering/OrderPage.vue'
@@ -31,6 +32,7 @@ describe('POS 頁面路徑', () => {
     ['/sessions/1', SessionPage],
     ['/sessions/25/order', OrderPage],
     ['/sessions/308/checkout', CheckoutPage],
+    ['/bills', BillsPage],
     ['/reports', ReportsPage],
     ['/admin', AdminPage],
     ['/admin/employees', EmployeesPage],
@@ -57,6 +59,7 @@ describe('POS 頁面路徑', () => {
     ['/admin/menu', undefined],
     ['/admin/devices', 'DEVICE_MANAGE'],
     ['/print-problems', undefined],
+    ['/bills', undefined],
   ])('%s 需要的管理者解鎖功能：%s', (path, unlock) => {
     expect(router.resolve(path).meta.unlock).toBe(unlock)
   })

@@ -2,6 +2,7 @@ package restaurant_pos.checkout;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import restaurant_pos.order.ItemStatus;
 import restaurant_pos.order.OrderDtos.ItemModifierView;
@@ -55,5 +56,17 @@ public final class CheckoutDtos {
     public record ReceiptView(String storeName, String tableNo, String billNo, CheckoutStatus status,
             Instant completedAt, List<ReceiptLineView> lines, long subtotal, List<ChargeView> charges, long total,
             List<ReceiptPaymentView> payments, Long change, String text) {
+    }
+
+    /**
+     * 今日帳單的一筆（合約 CheckoutSummary）。{@code voidable}：已完成且為今天營業日，與作廢 API 的狀態條件相同
+     * （作廢仍需 PIN 與理由）。
+     */
+    public record CheckoutSummaryView(long id, long sessionId, String tableNo, String billNo, CheckoutStatus status,
+            long total, Instant createdAt, Instant completedAt, boolean voidable) {
+    }
+
+    /** 今日帳單（合約 CheckoutList）：列出的營業日，與該營業日的帳單（依編號遞增）。 */
+    public record CheckoutListView(LocalDate businessDate, List<CheckoutSummaryView> checkouts) {
     }
 }

@@ -1,5 +1,7 @@
 package restaurant_pos.checkout;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -14,4 +16,7 @@ public interface CheckoutRepository extends JpaRepository<Checkout, Long> {
     /** 該用餐紀錄目前的有效帳單（結帳中或已完成；命中唯一索引）。 */
     @Query("SELECT c FROM Checkout c WHERE c.activeSessionId = :sessionId")
     Optional<Checkout> findActive(@Param("sessionId") Long sessionId);
+
+    /** 指定營業日的所有帳單（四種狀態），依編號遞增；用 V13 的（營業日，狀態）索引。今日帳單用，不加鎖。 */
+    List<Checkout> findByBusinessDateOrderByIdAsc(LocalDate businessDate);
 }

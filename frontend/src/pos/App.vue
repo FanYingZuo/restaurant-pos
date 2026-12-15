@@ -8,6 +8,7 @@ const route = useRoute()
   <nav v-if="route.path !== '/pair'">
     <RouterLink to="/">桌位</RouterLink>
     <RouterLink to="/clock">打卡</RouterLink>
+    <RouterLink to="/bills">今日帳單</RouterLink>
     <RouterLink to="/reports">報表</RouterLink>
     <RouterLink to="/print-problems">列印問題</RouterLink>
     <RouterLink to="/admin">管理</RouterLink>

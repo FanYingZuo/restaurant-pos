@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: 餐廳 QR 點餐＋POS 系統 API 合約
-  version: 1.3.0
+  version: 1.4.0
   description: |
-    **狀態：已凍結 1.3.0（1.0.0 於卡 1.7 確認；1.1.0 加入追蹤編號，使用者 2026-12-01 同意；1.2.0 取消品項／整單／開桌與服務費開關改免 PIN，使用者 2026-12-02 同意；1.3.0 加入看板小計 `listSessionSubtotals`，使用者 2026-12-14 同意）。變更需使用者同意並更新版本。** 規格來源：docs/plan/01-PLAN.md；本檔由 docs/contract/fragments/*.yaml 以 merge.sh 合併產生，請改片段檔，不要直接改本檔。
+    **狀態：已凍結 1.4.0（1.0.0 於卡 1.7 確認；1.1.0 加入追蹤編號，使用者 2026-12-01 同意；1.2.0 取消品項／整單／開桌與服務費開關改免 PIN，使用者 2026-12-02 同意；1.3.0 加入看板小計 `listSessionSubtotals`，使用者 2026-12-14 同意；1.4.0 加入今日帳單 `listCheckouts`，使用者 2026-12-15 同意）。變更需使用者同意並更新版本。** 規格來源：docs/plan/01-PLAN.md；本檔由 docs/contract/fragments/*.yaml 以 merge.sh 合併產生，請改片段檔，不要直接改本檔。
 
     ## 通則（01-PLAN §4.4、§4.5、§4.8）
     - JSON、欄位駝峰；成功直接回物件或陣列，不包外層；null 照樣輸出；ID 為數字；帳單號為三位數補零字串（如 "001"）。
@@ -1287,6 +1287,22 @@ paths:
         '200': {description: 收據, content: {application/json: {schema: {$ref: '#/components/schemas/Receipt'}}}}
         '404': {$ref: '#/components/responses/E404'}
       x-error-codes: {404: [CHECKOUT_NOT_FOUND]}
+  /api/pos/checkouts:
+    get:
+      tags: [checkout]
+      operationId: listCheckouts
+      summary: 今日帳單（指定營業日的帳單）
+      description: |
+        1.4.0 起（待決 #25）。列出指定營業日的**所有帳單**（結帳中、已完成、已作廢、已放棄），依編號遞增；不分頁（以單一營業日為範圍）。
+        `businessDate` 不給或空白為今天營業日（台北、04:00 切換）；格式錯誤回 `VALIDATION_ERROR`；未來或沒有帳單的日期回空的 `checkouts`。
+        `voidable`：已完成且為今天營業日（與作廢 `voidCheckout` 的狀態條件相同；作廢仍需 PIN 與理由）。
+        桌號在桌位刪除後仍回原桌號。查詢次數固定，不隨帳單數增加。離開付款完成畫面後，以此找回帳單做收據預覽、重印收據與作廢。
+      parameters:
+        - {name: businessDate, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: 該營業日的帳單, content: {application/json: {schema: {$ref: '#/components/schemas/CheckoutList'}}}}
+        '400': {$ref: '#/components/responses/E400'}
+      x-error-codes: {400: [VALIDATION_ERROR]}
   /api/pos/reports/revenue:
     get:
       tags: [report]
@@ -2361,6 +2377,30 @@ components:
           items: {$ref: '#/components/schemas/ReceiptPayment'}
         change: {type: integer, format: int64, nullable: true, description: 未完成時為 null}
         text: {type: string, description: 收據純文字}
+    CheckoutSummary:
+      type: object
+      description: 今日帳單的一筆（1.4.0 起）。
+      required: [id, sessionId, tableNo, billNo, status, total, createdAt, completedAt, voidable]
+      properties:
+        id: {type: integer, format: int64}
+        sessionId: {type: integer, format: int64}
+        tableNo: {type: string, description: 桌位刪除後仍為原桌號}
+        billNo: {$ref: '#/components/schemas/BillNo'}
+        status: {$ref: '#/components/schemas/CheckoutStatus'}
+        total: {$ref: '#/components/schemas/Money'}
+        createdAt: {type: string, format: date-time, description: 開始結帳時間}
+        completedAt: {type: string, format: date-time, nullable: true, description: 完成時間；未完成過為 null}
+        voidable: {type: boolean, description: 已完成且為今天營業日（與作廢的狀態條件相同；作廢仍需 PIN 與理由）}
+    CheckoutList:
+      type: object
+      description: 今日帳單（1.4.0 起）。
+      required: [businessDate, checkouts]
+      properties:
+        businessDate: {type: string, format: date, description: 列出的營業日（未指定時為今天營業日）}
+        checkouts:
+          type: array
+          description: 該營業日的所有帳單，依編號遞增
+          items: {$ref: '#/components/schemas/CheckoutSummary'}
     RevenueRow:
       type: object
       required: [tableCount, guestCount, revenue, subtotal, serviceCharge, voidCount, abandonCount, refundCount, cancelledItemCount]

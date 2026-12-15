@@ -190,3 +190,18 @@
 | 重印單據 | `reprintJob` POST /api/pos/print/jobs/{jobId}/reprint | 只能重印問題清單內的工作（不新增依用餐紀錄列出工作的 API） |
 | 重印 QR | `reprintQr` POST /api/pos/sessions/{sessionId}/reprint-qr | 不產生新 token |
 | 重印收據 | `reprintReceipt` POST /api/pos/checkouts/{checkoutId}/reprint-receipt | |
+
+## P10 今日帳單（卡 13.12；待決 #25 選 A，合約 1.4.0）
+
+**目的**：離開付款完成畫面後找回帳單，做收據預覽、重印收據與作廢。
+
+| 操作 | API | 送出 | 使用的回應欄位 |
+| --- | --- | --- | --- |
+| 帳單清單 | `listCheckouts` GET /api/pos/checkouts | `businessDate`（選填，不給為今天營業日） | `businessDate`、`checkouts[]`（`id`、`sessionId`、`tableNo`、`billNo`、`status`、`total`、`createdAt`、`completedAt`、`voidable`） |
+| 收據預覽 | `getReceiptPreview` GET /api/pos/checkouts/{checkoutId}/receipt | — | `text` |
+| 重印收據（已完成） | `reprintReceipt` POST /api/pos/checkouts/{checkoutId}/reprint-receipt | — | 同 P9 |
+| 作廢（`voidable` 為 true；二次確認＋PIN＋理由） | `voidCheckout` POST /api/pos/checkouts/{checkoutId}/void | `pin`、`reason` | 回帳單；之後可回 P5 用餐詳情重新結帳 |
+| 前往結帳（結帳中） | → P6 | — | `sessionId` |
+
+**畫面要點**：預設今天營業日，可選其他日期；新的帳單在上；四種狀態都列出並標示。
+**錯誤提示**：`VALIDATION_ERROR`（日期格式）；作廢同 P6（`CHECKOUT_NOT_VOIDABLE`、`CHECKOUT_VOID_NOT_SAME_DAY`、`VOID_FAILED`、`INVALID_PIN`、`PIN_LOCKED`）。

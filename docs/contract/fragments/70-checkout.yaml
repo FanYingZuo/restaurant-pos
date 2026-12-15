@@ -130,6 +130,22 @@
         '200': {description: 收據, content: {application/json: {schema: {$ref: '#/components/schemas/Receipt'}}}}
         '404': {$ref: '#/components/responses/E404'}
       x-error-codes: {404: [CHECKOUT_NOT_FOUND]}
+  /api/pos/checkouts:
+    get:
+      tags: [checkout]
+      operationId: listCheckouts
+      summary: 今日帳單（指定營業日的帳單）
+      description: |
+        1.4.0 起（待決 #25）。列出指定營業日的**所有帳單**（結帳中、已完成、已作廢、已放棄），依編號遞增；不分頁（以單一營業日為範圍）。
+        `businessDate` 不給或空白為今天營業日（台北、04:00 切換）；格式錯誤回 `VALIDATION_ERROR`；未來或沒有帳單的日期回空的 `checkouts`。
+        `voidable`：已完成且為今天營業日（與作廢 `voidCheckout` 的狀態條件相同；作廢仍需 PIN 與理由）。
+        桌號在桌位刪除後仍回原桌號。查詢次數固定，不隨帳單數增加。離開付款完成畫面後，以此找回帳單做收據預覽、重印收據與作廢。
+      parameters:
+        - {name: businessDate, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: 該營業日的帳單, content: {application/json: {schema: {$ref: '#/components/schemas/CheckoutList'}}}}
+        '400': {$ref: '#/components/responses/E400'}
+      x-error-codes: {400: [VALIDATION_ERROR]}
 # @schemas
     CheckoutStatus:
       type: string
@@ -257,3 +273,27 @@
           items: {$ref: '#/components/schemas/ReceiptPayment'}
         change: {type: integer, format: int64, nullable: true, description: 未完成時為 null}
         text: {type: string, description: 收據純文字}
+    CheckoutSummary:
+      type: object
+      description: 今日帳單的一筆（1.4.0 起）。
+      required: [id, sessionId, tableNo, billNo, status, total, createdAt, completedAt, voidable]
+      properties:
+        id: {type: integer, format: int64}
+        sessionId: {type: integer, format: int64}
+        tableNo: {type: string, description: 桌位刪除後仍為原桌號}
+        billNo: {$ref: '#/components/schemas/BillNo'}
+        status: {$ref: '#/components/schemas/CheckoutStatus'}
+        total: {$ref: '#/components/schemas/Money'}
+        createdAt: {type: string, format: date-time, description: 開始結帳時間}
+        completedAt: {type: string, format: date-time, nullable: true, description: 完成時間；未完成過為 null}
+        voidable: {type: boolean, description: 已完成且為今天營業日（與作廢的狀態條件相同；作廢仍需 PIN 與理由）}
+    CheckoutList:
+      type: object
+      description: 今日帳單（1.4.0 起）。
+      required: [businessDate, checkouts]
+      properties:
+        businessDate: {type: string, format: date, description: 列出的營業日（未指定時為今天營業日）}
+        checkouts:
+          type: array
+          description: 該營業日的所有帳單，依編號遞增
+          items: {$ref: '#/components/schemas/CheckoutSummary'}

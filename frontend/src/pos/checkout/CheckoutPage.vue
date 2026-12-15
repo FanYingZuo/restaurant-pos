@@ -178,7 +178,7 @@ onMounted(flow.load)
 
       <template v-if="bill.status === 'COMPLETED'">
         <ReprintButton kind="receipt" :id="bill.id" />
-        <p class="warning">離開此頁後，目前無法再找回這張帳單作廢。需要作廢請在這裡操作。</p>
+        <p>離開此頁後，可在頁首「今日帳單」找回這張帳單（收據、重印收據、當天作廢）。</p>
         <p><button type="button" :disabled="state.busy" @click="askVoid">作廢帳單</button></p>
       </template>
       <p v-if="bill.status === 'VOIDED'">
@@ -247,9 +247,6 @@ td {
 .notice {
   font-size: 1.3rem;
   font-weight: bold;
-}
-.warning {
-  color: #b00020;
 }
 pre {
   border: 1px dashed #555;

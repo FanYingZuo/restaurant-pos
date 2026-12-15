@@ -6,6 +6,7 @@ import EmployeesPage from './admin/EmployeesPage.vue'
 import MenuAdminPage from './admin/MenuAdminPage.vue'
 import ShiftsPage from './admin/ShiftsPage.vue'
 import TableLayoutPage from './admin/TableLayoutPage.vue'
+import BillsPage from './bills/BillsPage.vue'
 import CheckoutPage from './checkout/CheckoutPage.vue'
 import ClockPage from './clock/ClockPage.vue'
 import OrderPage from './ordering/OrderPage.vue'
@@ -19,6 +20,7 @@ export const POS_PAGES: RouteRecordRaw[] = [
   { path: '/sessions/:sessionId(\\d+)', component: SessionPage },
   { path: '/sessions/:sessionId(\\d+)/order', component: OrderPage },
   { path: '/sessions/:sessionId(\\d+)/checkout', component: CheckoutPage },
+  { path: '/bills', component: BillsPage },
   { path: '/reports', component: ReportsPage },
   { path: '/admin', component: AdminPage },
   { path: '/admin/employees', component: EmployeesPage, meta: { unlock: 'EMPLOYEE_MANAGE' } },
