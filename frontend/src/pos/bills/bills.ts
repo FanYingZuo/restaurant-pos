@@ -4,6 +4,7 @@ import { pinErrorMessage } from '../../shared/pin/pinInput'
 import { toFailure, type Failure } from '../../shared/ui/failure'
 import type { Requester } from '../admin/admin'
 import type { Checkout } from '../checkout/checkout'
+import { formatTime } from '../clock/clock'
 import type { ActionOutcome } from '../sessions/detail'
 
 /** API 合約 CheckoutSummary（1.4.0，今日帳單的一筆）。 */
@@ -42,18 +43,9 @@ export function billsPath(date: string | null): string {
 /** 新的帳單在上（伺服器依編號遞增）。 */
 export const newestFirst = (rows: CheckoutSummary[]) => [...rows].sort((a, b) => b.id - a.id)
 
-const timeFormat = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Taipei',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
 /** 完成過的（已完成、已作廢）顯示完成時間，其餘顯示開始結帳時間；台北時間「時:分」。 */
 export function billTime(bill: CheckoutSummary): string {
-  return bill.completedAt !== null
-    ? `完成 ${timeFormat.format(new Date(bill.completedAt))}`
-    : `開始 ${timeFormat.format(new Date(bill.createdAt))}`
+  return bill.completedAt !== null ? `完成 ${formatTime(bill.completedAt)}` : `開始 ${formatTime(bill.createdAt)}`
 }
 
 interface BillsState {
@@ -81,15 +73,10 @@ export function createBillsFlow(requester: Requester) {
   const update = (change: Partial<BillsState>) => (state.value = { ...state.value, ...change })
   /** 最近一次查詢的營業日（null 為今天），作廢後用同一個日期重新載入。 */
   let lastDate: string | null = null
+  const fetchList = () => requester.request<CheckoutList>('GET', billsPath(lastDate))
 
   /** 操作之後重新載入；失敗時保留畫面上的清單與操作的結果，可按「重新整理」再試。 */
-  async function reload(): Promise<void> {
-    try {
-      update({ list: await requester.request<CheckoutList>('GET', billsPath(lastDate)) })
-    } catch {
-      // 保留目前畫面
-    }
-  }
+  const reload = () => fetchList().then((list) => void update({ list }), () => {})
 
   return {
     state,
@@ -99,7 +86,7 @@ export function createBillsFlow(requester: Requester) {
       lastDate = date
       update({ loading: true, failure: null, notice: '', voided: null, receipt: null })
       try {
-        update({ list: await requester.request<CheckoutList>('GET', billsPath(date)) })
+        update({ list: await fetchList() })
       } catch (error) {
         update({ list: null, failure: toFailure(error) })
       } finally {

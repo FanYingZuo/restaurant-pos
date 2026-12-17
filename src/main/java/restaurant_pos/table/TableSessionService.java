@@ -5,7 +5,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Base64;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -115,24 +119,13 @@ public class TableSessionService {
     }
 
     /**
-     * 批次取得用餐紀錄摘要（固定 2 次查詢，不在迴圈內逐筆查詢）。供 checkout 模組的今日帳單取桌號與帳單號；
+     * 批次取得用餐紀錄摘要（固定 2 次查詢）。供 checkout 模組的今日帳單取桌號與帳單號；
      * 已刪除桌位的桌號仍會回傳；不存在的編號不在結果中。
      */
     @Transactional(readOnly = true)
-    public java.util.Map<Long, SessionSummary> summaries(java.util.Collection<Long> sessionIds) {
-        java.util.Map<Long, SessionSummary> result = new java.util.HashMap<>();
-        if (sessionIds.isEmpty()) {
-            return result;
-        }
-        List<TableSession> found = sessions.findAllById(sessionIds);
-        java.util.Map<Long, String> tableNos = new java.util.HashMap<>();
-        tables.findAllById(found.stream().map(TableSession::getTableId).distinct().toList())
-                .forEach(t -> tableNos.put(t.getId(), t.getTableNo()));
+    public Map<Long, SessionSummary> summaries(Collection<Long> sessionIds) {
         Instant now = time.now();
-        for (TableSession s : found) {
-            result.put(s.getId(), SessionSummary.of(s, tableNos.getOrDefault(s.getTableId(), ""), now));
-        }
-        return result;
+        return withTableNos(sessionIds, (s, tableNo) -> SessionSummary.of(s, tableNo, now));
     }
 
     /** QR 圖片：網址＝公開基底網址（去結尾斜線）＋訂單路徑＋用餐紀錄編號＋「#t=」token。只有使用中可取得。 */
@@ -217,22 +210,30 @@ public class TableSessionService {
     }
 
     /**
-     * 批次取得廚房清單需要的用餐紀錄資訊（固定 2 次查詢，不在迴圈內逐筆查詢）。
+     * 批次取得廚房清單需要的用餐紀錄資訊（固定 2 次查詢）。
      * 供 order 模組組合廚房清單；已刪除桌位的桌號仍會回傳。
      */
     @Transactional(readOnly = true)
-    public java.util.Map<Long, KitchenSessionView> kitchenViews(java.util.Collection<Long> sessionIds) {
-        java.util.Map<Long, KitchenSessionView> result = new java.util.HashMap<>();
+    public Map<Long, KitchenSessionView> kitchenViews(Collection<Long> sessionIds) {
+        return withTableNos(sessionIds,
+                (s, tableNo) -> new KitchenSessionView(tableNo, s.getStatus(), s.getBusinessDate()));
+    }
+
+    /**
+     * 批次讀用餐紀錄與它們的桌號（固定 2 次查詢，不在迴圈內逐筆查詢），再由 toView 組成每一筆。
+     * 已刪除桌位的桌號仍會回傳；不存在的編號不在結果中。
+     */
+    private <T> Map<Long, T> withTableNos(Collection<Long> sessionIds, BiFunction<TableSession, String, T> toView) {
+        Map<Long, T> result = new HashMap<>();
         if (sessionIds.isEmpty()) {
             return result;
         }
         List<TableSession> found = sessions.findAllById(sessionIds);
-        java.util.Map<Long, String> tableNos = new java.util.HashMap<>();
+        Map<Long, String> tableNos = new HashMap<>();
         tables.findAllById(found.stream().map(TableSession::getTableId).distinct().toList())
                 .forEach(t -> tableNos.put(t.getId(), t.getTableNo()));
         for (TableSession s : found) {
-            result.put(s.getId(), new KitchenSessionView(tableNos.getOrDefault(s.getTableId(), ""), s.getStatus(),
-                    s.getBusinessDate()));
+            result.put(s.getId(), toView.apply(s, tableNos.getOrDefault(s.getTableId(), "")));
         }
         return result;
     }

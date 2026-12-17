@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -293,11 +294,9 @@ public class CheckoutService {
         return tx.execute(status -> {
             sessions.lockById(sessionId);
             Checkout checkout = reload(checkoutId);
-            if (checkout.getStatus() != CheckoutStatus.COMPLETED) {
-                throw new ApiException(ErrorCode.CHECKOUT_NOT_VOIDABLE);
-            }
-            if (!checkout.getBusinessDate().equals(time.today())) {
-                throw new ApiException(ErrorCode.CHECKOUT_VOID_NOT_SAME_DAY);
+            ErrorCode blocker = voidBlocker(checkout, time::today);
+            if (blocker != null) {
+                throw new ApiException(blocker);
             }
             VerifiedEmployee who = pins.verify(pin);
             sessions.reopen(sessionId);
@@ -400,7 +399,7 @@ public class CheckoutService {
 
     /**
      * 指定營業日（null 為今天）的所有帳單，四種狀態都列出、依編號遞增；桌號與帳單號由 table 模組批次取得。
-     * 查詢次數固定，不隨帳單數增加。{@code voidable} 與作廢的狀態條件相同：已完成且為今天營業日。
+     * 查詢次數固定，不隨帳單數增加。{@code voidable} 與作廢 API 共用 {@link #voidBlocker} 的規則。
      */
     @Transactional(readOnly = true)
     public CheckoutListView list(LocalDate businessDate) {
@@ -411,15 +410,25 @@ public class CheckoutService {
                 found.stream().map(Checkout::getSessionId).distinct().toList());
         List<CheckoutSummaryView> rows = found.stream().map(c -> {
             SessionSummary s = summaries.get(c.getSessionId());
-            boolean voidable = c.getStatus() == CheckoutStatus.COMPLETED && c.getBusinessDate().equals(today);
             return new CheckoutSummaryView(c.getId(), c.getSessionId(), s == null ? "" : s.tableNo(),
                     s == null ? "" : s.billNo(), c.getStatus(), c.getTotal(), c.getCreatedAt(), c.getCompletedAt(),
-                    voidable);
+                    voidBlocker(c, () -> today) == null);
         }).toList();
         return new CheckoutListView(date, rows);
     }
 
     // ---- 共用 ----
+
+    /**
+     * 作廢的前提：已完成，且是今天營業日。可以作廢回 null，否則回擋下來的錯誤碼。
+     * 作廢 API 與今日帳單的 {@code voidable} 共用這一條規則；today 只在狀態符合時才取（取營業日要讀設定）。
+     */
+    private static ErrorCode voidBlocker(Checkout checkout, Supplier<LocalDate> today) {
+        if (checkout.getStatus() != CheckoutStatus.COMPLETED) {
+            return ErrorCode.CHECKOUT_NOT_VOIDABLE;
+        }
+        return checkout.getBusinessDate().equals(today.get()) ? null : ErrorCode.CHECKOUT_VOID_NOT_SAME_DAY;
+    }
 
     /** 交易外的不鎖查詢：取得帳單所屬用餐紀錄編號（不變的欄位）。不存在回 CHECKOUT_NOT_FOUND。 */
     private long peekSessionId(long checkoutId) {
