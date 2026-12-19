@@ -342,20 +342,12 @@ function moveModifier(group: AdminGroup, id: number, delta: -1 | 1) {
   </div>
 </template>
 
+<style scoped src="../../shared/ui/dialog.css"></style>
 <style scoped>
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
 .dialog {
   width: min(52rem, 95vw);
   max-height: 92vh;
   overflow-y: auto;
-  padding: 1.25rem;
-  background: #fff;
 }
 .head h3 {
   margin-right: auto;

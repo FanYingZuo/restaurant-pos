@@ -34,14 +34,8 @@ const chosen = ref<CancelReason | null>(null)
   </div>
 </template>
 
+<style scoped src="../../shared/ui/dialog.css"></style>
 <style scoped>
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
 .dialog {
   display: flex;
   flex-direction: column;
@@ -49,8 +43,6 @@ const chosen = ref<CancelReason | null>(null)
   width: min(24rem, 92vw);
   max-height: 94vh;
   overflow: auto;
-  padding: 1.25rem;
-  background: #fff;
 }
 .row {
   display: flex;

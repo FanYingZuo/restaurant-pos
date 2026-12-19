@@ -1,0 +1,11 @@
+/* 管理頁（裝置、員工、班表）共用的表格樣式；以 <style scoped src> 引用。 */
+table {
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+th,
+td {
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+}

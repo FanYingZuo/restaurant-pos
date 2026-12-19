@@ -78,6 +78,7 @@ function query() {
   </section>
 </template>
 
+<style scoped src="./data-table.css"></style>
 <style scoped>
 .row {
   display: flex;
@@ -94,16 +95,6 @@ input {
 }
 .scroll {
   overflow-x: auto;
-}
-table {
-  border-collapse: collapse;
-  white-space: nowrap;
-}
-th,
-td {
-  padding: 0.3rem 0.75rem 0.3rem 0;
-  border-bottom: 1px solid #ddd;
-  text-align: left;
 }
 .num {
   text-align: right;

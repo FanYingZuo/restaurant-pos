@@ -1,0 +1,13 @@
+/* 對話框的遮罩與外框，收銀端各對話框共用；各元件只另外寫自己的大小與排版。
+   以 <style scoped src> 引用，樣式仍只作用在引用它的元件。 */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.4);
+}
+.dialog {
+  padding: 1.25rem;
+  background: #fff;
+}

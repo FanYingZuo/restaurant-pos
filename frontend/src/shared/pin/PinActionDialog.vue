@@ -33,14 +33,8 @@ const ready = computed(() => !props.needReason || reason.value.trim().length > 0
   </div>
 </template>
 
+<style scoped src="../ui/dialog.css"></style>
 <style scoped>
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
 .dialog {
   display: flex;
   flex-direction: column;
@@ -48,8 +42,6 @@ const ready = computed(() => !props.needReason || reason.value.trim().length > 0
   gap: 0.5rem;
   max-height: 94vh;
   overflow: auto;
-  padding: 1.25rem;
-  background: #fff;
 }
 textarea {
   display: block;

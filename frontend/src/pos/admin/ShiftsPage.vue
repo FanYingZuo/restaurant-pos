@@ -186,6 +186,8 @@ const nameOf = (id: number) => employees.value.find((employee) => employee.id ==
   </UnlockGate>
 </template>
 
+<style scoped src="../../shared/ui/dialog.css"></style>
+<style scoped src="./data-table.css"></style>
 <style scoped>
 .row {
   display: flex;
@@ -195,16 +197,6 @@ const nameOf = (id: number) => employees.value.find((employee) => employee.id ==
 }
 .scroll {
   overflow-x: auto;
-}
-table {
-  border-collapse: collapse;
-  white-space: nowrap;
-}
-th,
-td {
-  padding: 0.4rem 0.75rem 0.4rem 0;
-  border-bottom: 1px solid #ddd;
-  text-align: left;
 }
 .warning {
   color: #b00020;
@@ -236,17 +228,8 @@ textarea {
   display: block;
   width: min(30rem, 80vw);
 }
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
 .dialog {
   max-height: 90vh;
   overflow-y: auto;
-  padding: 1.25rem;
-  background: #fff;
 }
 </style>

@@ -186,6 +186,8 @@ onUnmounted(() => {
   </UnlockGate>
 </template>
 
+<style scoped src="../../shared/ui/dialog.css"></style>
+<style scoped src="./data-table.css"></style>
 <style scoped>
 .row {
   display: flex;
@@ -208,16 +210,6 @@ onUnmounted(() => {
 }
 .scroll {
   overflow-x: auto;
-}
-table {
-  border-collapse: collapse;
-  white-space: nowrap;
-}
-th,
-td {
-  padding: 0.4rem 0.75rem 0.4rem 0;
-  border-bottom: 1px solid #ddd;
-  text-align: left;
 }
 .revoked td {
   color: #888;
@@ -249,16 +241,7 @@ select {
 .hint {
   color: #555;
 }
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
 .dialog {
   max-width: 32rem;
-  padding: 1.25rem;
-  background: #fff;
 }
 </style>

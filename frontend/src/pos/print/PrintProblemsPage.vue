@@ -94,6 +94,7 @@ onMounted(() => void flow.load())
   </div>
 </template>
 
+<style scoped src="../../shared/ui/dialog.css"></style>
 <style scoped>
 .row {
   display: flex;
@@ -132,17 +133,8 @@ td {
 .hint {
   color: #555;
 }
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
 .dialog {
   width: min(30rem, 92vw);
-  padding: 1.25rem;
-  background: #fff;
 }
 .primary {
   background: #1565c0;

@@ -83,14 +83,8 @@ function save() {
   </div>
 </template>
 
+<style scoped src="../../shared/ui/dialog.css"></style>
 <style scoped>
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
 .dialog {
   display: flex;
   flex-direction: column;
@@ -98,8 +92,6 @@ function save() {
   width: min(30rem, 92vw);
   max-height: 90vh;
   overflow: auto;
-  padding: 1.25rem;
-  background: #fff;
 }
 .row {
   display: flex;

@@ -201,20 +201,12 @@ async function confirmDeactivate() {
   </UnlockGate>
 </template>
 
+<style scoped src="../../shared/ui/dialog.css"></style>
+<style scoped src="./data-table.css"></style>
 <style scoped>
 .scroll {
   overflow-x: auto;
   margin-top: 0.75rem;
-}
-table {
-  border-collapse: collapse;
-  white-space: nowrap;
-}
-th,
-td {
-  padding: 0.4rem 0.75rem 0.4rem 0;
-  border-bottom: 1px solid #ddd;
-  text-align: left;
 }
 .inactive {
   color: #888;
@@ -254,17 +246,8 @@ select {
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
 .dialog {
   max-height: 90vh;
   overflow-y: auto;
-  padding: 1.25rem;
-  background: #fff;
 }
 </style>

@@ -207,6 +207,7 @@ onMounted(flow.load)
   </section>
 </template>
 
+<style scoped src="../../shared/ui/dialog.css"></style>
 <style scoped>
 table {
   border-collapse: collapse;
@@ -252,16 +253,5 @@ pre {
   border: 1px dashed #555;
   padding: 1rem;
   width: fit-content;
-}
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
-.dialog {
-  padding: 1.25rem;
-  background: #fff;
 }
 </style>

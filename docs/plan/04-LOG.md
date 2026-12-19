@@ -30,6 +30,29 @@
 
 ---
 
+## 2026-12-20　程式瘦身二之二：對話框與表格的重複樣式改用共用樣式檔
+- 做了：第二項。實際盤點的結果：
+  1. 對話框遮罩（backdrop）在收銀端 11 個元件中一字不差。顧客端購物車的遮罩是從底部滑出，本來就不同，不動。
+  2. 對話框外框的大小、排版各頁不同，但「內距 1.25rem＋白底」有 10 個元件相同；看板頁的內距是 1.5rem。
+  3. 表格樣式各頁的間距、對齊有些微差異（12-18 紀錄寫「約 10 頁各寫一份」不精確）。一字不差的只有兩組：裝置、員工、班表三個管理頁；營業額、工時兩個報表頁。
+  4. 「一句話＋返回／確定」的確認視窗（今日帳單、結帳、列印問題）HTML 相同，但三頁的按鈕樣式不同：結帳頁是觸控用大按鈕，列印問題頁是藍色按鈕。做成一個共用元件會讓兩頁的按鈕變樣，所以沒做。
+- 處理：只把一字不差的樣式搬到共用檔。元件以 `<style scoped src>` 引用，樣式仍只作用在該元件；HTML 都沒改。
+  1. 新增 shared/ui/dialog.css（遮罩，以及外框的內距與白底），11 個元件引用。看板頁保留自己的 1.5rem 內距：它自己的樣式區塊排在共用檔之後，所以蓋過共用的值，該行加了註解說明。
+  2. 新增 pos/admin/data-table.css（三個管理頁引用）、pos/reports/data-table.css（兩個報表頁引用）。檔名不用 table.css，避免和「桌位」混淆。
+- 驗證畫面不變：
+  1. 以 development 模式打包改前、改後兩份（這個模式下元件的樣式識別碼只跟檔名有關），逐一比較每個樣式檔中每個選擇器最後生效的宣告：361 個選擇器，0 處不同。
+  2. 反向檢查：把共用檔的內距暫時改成 1.3rem，比對出剛好 10 處不同（看板頁不受影響）。證明比對有效，共用檔也確實套用。
+  3. 規則搬到前面後，沒有任何排在原位置之前、會套到同一元素、權重相同的規則，所以先後順序的改變不影響結果。
+  4. 13 個元件的模板檢查：解析錯誤、模板錯誤、警告都是 0。
+- 動到的程式碼：
+  - 新增 3 個 .css。
+  - 修改 13 個 .vue（只動 `<style>`）：pos/admin 的 DevicesPage、EmployeesPage、ShiftsPage、MenuItemEditor；pos/bills/BillsPage；pos/checkout/CheckoutPage；pos/ordering/ItemDialog；pos/print/PrintProblemsPage；pos/sessions/ReasonDialog；pos/tables/BoardPage；pos/reports 的 RevenueReport、WorkHoursReport；shared/pin/PinActionDialog。
+  - 合計約少 100 行。
+- 決定：無（畫面不變）。要不要讓各頁表格或確認按鈕統一成同一種樣子，屬於畫面設計，由使用者決定。
+- 待決：無
+- 測試：前端 Vitest 569/569；`npm run build`（含 vue-tsc）通過。後端沒動。
+- 下一步：同前（16.2、10.3 與 S13～S16 畫面驗收由使用者手動走）。
+
 ## 2026-12-20　程式瘦身二之一：「PIN 被拒」的判斷改用共用函式
 - 做了：12-18 瘦身紀錄的「沒做」列了兩項，使用者回覆「好，兩項都做，commit 並 push」。本筆是第一項：
   1. 新增 shared/pin/pinInput.ts 的 `isPinRejected`：錯誤碼為 PIN 錯誤或 PIN 鎖定時回 true。

@@ -199,6 +199,7 @@ onMounted(load)
   </section>
 </template>
 
+<style scoped src="../../shared/ui/dialog.css"></style>
 <style scoped>
 .toolbar,
 .stepper {
@@ -238,19 +239,12 @@ onMounted(load)
 .table.busy {
   background: #ffd54f;
 }
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 0.4);
-}
 .dialog {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  /* 蓋過共用 dialog.css 的 1.25rem：本區塊排在它之後 */
   padding: 1.5rem;
-  background: #fff;
 }
 .dialog input {
   width: 4rem;
