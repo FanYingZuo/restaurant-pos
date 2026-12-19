@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import type { ApiClient } from '../../shared/api/client'
 import { ApiError } from '../../shared/api/errors'
-import { pinErrorMessage } from '../../shared/pin/pinInput'
+import { isPinRejected, pinErrorMessage } from '../../shared/pin/pinInput'
 import { toFailure, type Failure } from '../../shared/ui/failure'
 
 export type ClockAction = 'CLOCK_IN' | 'CLOCK_OUT'
@@ -83,7 +83,7 @@ export function createClockFlow(client: ApiClient) {
     } catch (error) {
       const failure = toFailure(error)
       if (error instanceof ApiError) failure.message = pinErrorMessage(error)
-      const pinRejected = error instanceof ApiError && (error.code === 'INVALID_PIN' || error.code === 'PIN_LOCKED')
+      const pinRejected = isPinRejected(error)
       if (pinRejected) pin = null
       state.value = { busy: false, result: pinRejected ? null : state.value.result, done: null, failure }
     }

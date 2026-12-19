@@ -2,7 +2,7 @@ import { shallowRef } from 'vue'
 import type { ApiClient } from '../../shared/api/client'
 import { ApiError } from '../../shared/api/errors'
 import { createKeyKeeper, outcomeUnknown } from '../../shared/api/requestKey'
-import { pinErrorMessage } from '../../shared/pin/pinInput'
+import { isPinRejected, pinErrorMessage } from '../../shared/pin/pinInput'
 import { toFailure, type Failure } from '../../shared/ui/failure'
 import type { ActionOutcome, OrderItem } from '../sessions/detail'
 import type { SessionSummary } from '../types'
@@ -134,8 +134,7 @@ export function createCheckoutFlow(client: ApiClient, sessionId: number, keys = 
       return 'done'
     } catch (error) {
       update({ failure: failureOf(error) })
-      const code = error instanceof ApiError ? error.code : null
-      if (code === 'INVALID_PIN' || code === 'PIN_LOCKED') return 'pin-rejected'
+      if (isPinRejected(error)) return 'pin-rejected'
       await recover(error).catch(() => {})
       return 'failed'
     } finally {

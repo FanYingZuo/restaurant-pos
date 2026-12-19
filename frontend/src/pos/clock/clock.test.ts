@@ -54,6 +54,15 @@ describe('打卡流程', () => {
     expect(request).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['INVALID_PIN', 'PIN_LOCKED'])('查詢成功後打卡遇到 %s：清掉畫面資料與記住的 PIN', async (code) => {
+    const { flow, request } = setup([result('CLOCK_IN'), serverError(code)])
+    await flow.lookup(PIN)
+    await flow.punch('CLOCK_IN')
+    expect(flow.state.value.result).toBeNull()
+    await flow.punch('CLOCK_IN')
+    expect(request).toHaveBeenCalledTimes(2)
+  })
+
   it.each(['ALREADY_CLOCKED_IN', 'CLOCK_TOO_FAST'])('%s 保留目前畫面並顯示提示', async (code) => {
     const { flow } = setup([result('CLOCK_OUT'), serverError(code)])
     await flow.lookup(PIN)

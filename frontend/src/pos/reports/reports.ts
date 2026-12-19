@@ -1,8 +1,7 @@
 import { shallowRef } from 'vue'
 import type { ApiClient } from '../../shared/api/client'
-import { ApiError } from '../../shared/api/errors'
 import { outcomeUnknown } from '../../shared/api/requestKey'
-import { pinErrorMessage } from '../../shared/pin/pinInput'
+import { isPinRejected, pinErrorMessage } from '../../shared/pin/pinInput'
 import { toFailure, type Failure } from '../../shared/ui/failure'
 import type { ShiftState } from '../clock/clock'
 import type { ActionOutcome } from '../sessions/detail'
@@ -253,7 +252,7 @@ export function createDayCloseFlow(client: ApiClient) {
         return 'done'
       } catch (error) {
         const failure = toFailure(error)
-        if (error instanceof ApiError && (error.code === 'INVALID_PIN' || error.code === 'PIN_LOCKED')) {
+        if (isPinRejected(error)) {
           update({ busy: false, failure: { ...failure, message: pinErrorMessage(error) } })
           return 'pin-rejected'
         }

@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue'
 import { ApiError } from '../../shared/api/errors'
-import { pinErrorMessage } from '../../shared/pin/pinInput'
+import { isPinRejected, pinErrorMessage } from '../../shared/pin/pinInput'
 import { toFailure, type Failure } from '../../shared/ui/failure'
 import type { Requester } from '../admin/admin'
 import type { Checkout } from '../checkout/checkout'
@@ -129,8 +129,7 @@ export function createBillsFlow(requester: Requester) {
         const failure = toFailure(error)
         if (error instanceof ApiError) failure.message = pinErrorMessage(error)
         update({ failure })
-        const code = error instanceof ApiError ? error.code : null
-        if (code === 'INVALID_PIN' || code === 'PIN_LOCKED') return 'pin-rejected'
+        if (isPinRejected(error)) return 'pin-rejected'
         await reload()
         return 'failed'
       } finally {
