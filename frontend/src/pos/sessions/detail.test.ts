@@ -92,13 +92,14 @@ describe('用餐詳情操作', () => {
     const { flow, writes } = setup()
     await flow.cancelItem(31, '客人取消')
     await flow.cancelOrder(21, '抱怨補償')
-    await flow.cancelSession('客人取消')
+    await flow.cancelSession() // 卡 16.3：取消開桌不用理由
     await flow.setServiceCharge(false)
     await flow.setGuestCount(3)
-    expect(writes()).toEqual([
+    // toStrictEqual：取消開桌的內容不能有 reason 鍵（連 undefined 都不行）
+    expect(writes()).toStrictEqual([
       { method: 'POST', path: '/api/pos/order-items/31/cancel', body: { reason: '客人取消' } },
       { method: 'POST', path: '/api/pos/orders/21/cancel', body: { reason: '抱怨補償' } },
-      { method: 'POST', path: '/api/pos/sessions/7/cancel', body: { reason: '客人取消' } },
+      { method: 'POST', path: '/api/pos/sessions/7/cancel', body: {} },
       { method: 'PUT', path: '/api/pos/sessions/7/service-charge', body: { enabled: false } },
       { method: 'PATCH', path: '/api/pos/sessions/7/guest-count', body: { guestCount: 3 } },
     ])

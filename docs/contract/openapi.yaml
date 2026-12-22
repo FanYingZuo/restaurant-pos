@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: 餐廳 QR 點餐＋POS 系統 API 合約
-  version: 1.4.0
+  version: 1.5.0
   description: |
-    **狀態：已凍結 1.4.0（1.0.0 於卡 1.7 確認；1.1.0 加入追蹤編號，使用者 2026-12-01 同意；1.2.0 取消品項／整單／開桌與服務費開關改免 PIN，使用者 2026-12-02 同意；1.3.0 加入看板小計 `listSessionSubtotals`，使用者 2026-12-14 同意；1.4.0 加入今日帳單 `listCheckouts`，使用者 2026-12-15 同意）。變更需使用者同意並更新版本。** 規格來源：docs/plan/01-PLAN.md；本檔由 docs/contract/fragments/*.yaml 以 merge.sh 合併產生，請改片段檔，不要直接改本檔。
+    **狀態：已凍結 1.5.0（1.0.0 於卡 1.7 確認；1.1.0 加入追蹤編號，使用者 2026-12-01 同意；1.2.0 取消品項／整單／開桌與服務費開關改免 PIN，使用者 2026-12-02 同意；1.3.0 加入看板小計 `listSessionSubtotals`，使用者 2026-12-14 同意；1.4.0 加入今日帳單 `listCheckouts`，使用者 2026-12-15 同意；1.5.0 取消開桌 `cancelSession` 的理由改為可不帶，使用者 2026-12-23 同意）。變更需使用者同意並更新版本。** 規格來源：docs/plan/01-PLAN.md；本檔由 docs/contract/fragments/*.yaml 以 merge.sh 合併產生，請改片段檔，不要直接改本檔。
 
     ## 通則（01-PLAN §4.4、§4.5、§4.8）
     - JSON、欄位駝峰；成功直接回物件或陣列，不包外層；null 照樣輸出；ID 為數字；帳單號為三位數補零字串（如 "001"）。
@@ -987,12 +987,12 @@ paths:
       tags: [order]
       operationId: cancelSession
       summary: 取消開桌（免 PIN）
-      description: 有任何未取消的正式單品項就不可取消；成功後草稿實體刪除、用餐紀錄已取消、桌位回空桌；帳單號不回收。免 PIN。
+      description: 有任何未取消的正式單品項就不可取消；成功後草稿實體刪除、用餐紀錄已取消、桌位回空桌；帳單號不回收。免 PIN、不用理由（1.5.0 起請求內容可省略）。
       parameters:
         - {name: sessionId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/ReasonRequest'}}}
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/OptionalReasonRequest'}}}
       responses:
         '200': {description: 已取消, content: {application/json: {schema: {$ref: '#/components/schemas/SessionSummary'}}}}
         '400': {$ref: '#/components/responses/E400'}
@@ -1564,6 +1564,10 @@ components:
       required: [reason]
       properties:
         reason: {$ref: '#/components/schemas/Reason'}
+    OptionalReasonRequest:
+      type: object
+      properties:
+        reason: {type: string, maxLength: 255, description: 可不帶；空白視同不帶；帶了會去前後空白後記入稽核}
     ReorderRequest:
       type: object
       required: [ids]

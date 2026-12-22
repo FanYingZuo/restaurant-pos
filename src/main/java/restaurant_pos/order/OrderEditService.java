@@ -191,8 +191,9 @@ public class OrderEditService {
 
     // ---- 5.7 取消開桌 ----
 
+    /** 理由可不帶（卡 16.3，待決 #36）：不帶或空白記為空；帶了不可超過 255 字。 */
     public SessionSummary cancelSession(long sessionId, String reason) {
-        String cleanReason = checkReason(reason);
+        String cleanReason = optionalReason(reason);
         return tx.execute(status -> {
             SessionView view = sessions.lockById(sessionId);
             requireOpenAndNotPending(view);
@@ -266,6 +267,10 @@ public class OrderEditService {
     }
 
     /** 先格式後業務：理由必填，1～255 字。 */
+    private static String optionalReason(String reason) {
+        return reason == null || reason.isBlank() ? null : checkReason(reason);
+    }
+
     private static String checkReason(String reason) {
         String trimmed = reason == null ? "" : reason.trim();
         if (trimmed.isEmpty() || trimmed.length() > 255) {

@@ -125,7 +125,8 @@ export function createDetailFlow(client: ApiClient, sessionId: number) {
     cancelItem: (itemId: number, reason: CancelReason) =>
       act('POST', `/api/pos/order-items/${itemId}/cancel`, { reason }),
     cancelOrder: (orderId: number, reason: CancelReason) => act('POST', `/api/pos/orders/${orderId}/cancel`, { reason }),
-    cancelSession: (reason: CancelReason) => act('POST', `${sessionPath}/cancel`, { reason }),
+    /** 卡 16.3（待決 #36）：取消開桌不用理由。 */
+    cancelSession: () => act('POST', `${sessionPath}/cancel`, {}),
     setGuestCount: (guestCount: number) => act('PATCH', `${sessionPath}/guest-count`, { guestCount }),
     setServiceCharge: (enabled: boolean) => act('PUT', `${sessionPath}/service-charge`, { enabled }),
   }

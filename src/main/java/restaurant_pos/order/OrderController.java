@@ -121,7 +121,8 @@ public class OrderController {
     }
 
     @PostMapping("/sessions/{sessionId}/cancel")
-    public SessionSummary cancelSession(@PathVariable long sessionId, @RequestBody ReasonRequest request) {
-        return edits.cancelSession(sessionId, request.reason());
+    public SessionSummary cancelSession(@PathVariable long sessionId,
+            @RequestBody(required = false) ReasonRequest request) {
+        return edits.cancelSession(sessionId, request == null ? null : request.reason()); // 卡 16.3：理由可不帶
     }
 }

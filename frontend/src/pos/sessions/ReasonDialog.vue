@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { CANCEL_REASONS, type CancelReason } from './detail'
 
-/** 取消品項、整單、開桌：點選理由後確認，不需要 PIN。 */
+/** 取消品項、整單：點選理由後確認，不需要 PIN（取消開桌不用理由，用 ConfirmDialog）。 */
 defineProps<{ title: string; busy: boolean }>()
 const emit = defineEmits<{ cancel: []; confirm: [reason: CancelReason] }>()
 

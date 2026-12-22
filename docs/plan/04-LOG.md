@@ -30,6 +30,28 @@
 
 ---
 
+## 2026-12-23　卡 16.3 取消開桌不用理由（待決 #36，合約 1.5.0）
+- 做了：取消開桌的理由改為可不帶。
+  - 後端：請求內容可省略；不帶、空物件、空白理由都記為空；帶了去前後空白，超過 255 字仍回 VALIDATION_ERROR。
+  - 前端：用餐詳情的「取消開桌」改成只要確認（新的共用確認對話框，換桌 16.7 也會用），送出 `{}`。
+  - 取消品項、取消整單仍要選理由，沒有改。
+- 動到的程式碼：
+  - 後端修改：order/OrderController（`@RequestBody(required = false)`）、OrderEditService（`optionalReason`）。
+  - 前端新增：shared/ui/ConfirmDialog.vue。
+  - 前端修改：pos/sessions/detail.ts、SessionPage.vue（拿掉只有取消開桌在用的 `after` 欄位）、ReasonDialog.vue（只改註解）。
+  - 文件：docs/contract 的 fragments 00（版本 1.5.0、新增 `OptionalReasonRequest`）、40，合併後的 openapi.yaml，screens-pos.md；02-TODO。
+- 測試（依 #36 的規則變更調整既有測試，另新增測試）：
+  - OrderCancelTest：原本「空白理由 → VALIDATION_ERROR」的斷言，改為「超過 255 字 → VALIDATION_ERROR」（空白理由依新規則可以取消）。
+  - OrderCancelTest：新增兩個測試，(1) 不帶內容、`{}`、空白理由都能取消，稽核理由為空；(2) 帶理由去前後空白並記入稽核。
+  - 先跑一次確認新測試失敗（回 400），改程式後 22/22 通過。
+  - detail.test.ts：取消開桌改為不帶理由，預期內容 `{}`。原本用 `toEqual` 比對，會把 `{ reason: undefined }` 當成 `{}`，舊程式也會通過；改用 `toStrictEqual` 後，舊程式確實失敗，改程式後通過。
+  - 結果：前端 Vitest 569/569，打包成功，3 個 .vue 檔模板檢查 0／0／0；後端完整測試 860/860（3 分 38 秒，最低可用記憶體 845 MB）。
+- 決定（AI 草擬，供事後審）：
+  1. 空白理由視同不帶，不回錯誤，比較不會讓店員卡住。
+  2. 確認對話框放在 shared/ui，換桌也會用。
+- 待決：無
+- 下一步：卡 16.4（打卡間隔）。
+
 ## 2026-12-23　待決 #34～#38 結案：規格同步、新增卡 16.3～16.7
 - 做了：使用者回覆「好，關掉，五項全部照建議」。
   1. 關閉 Docker Desktop（kd80 的兩個容器一併停止）。

@@ -83,7 +83,7 @@
 | 修改訂單備註 | `updateOrderNote` PATCH /api/pos/orders/{orderId}/note | `expectedVersion`、`note` | |
 | 取消品項 | `cancelOrderItem` POST …/cancel | `reason` | 理由用選項：客人取消、抱怨補償；免 PIN |
 | 取消整單 | `cancelOrder` POST /api/pos/orders/{orderId}/cancel | `reason` | 理由同上；免 PIN；有已完成品項 → `ORDER_ITEM_ALREADY_READY` |
-| 取消開桌 | `cancelSession` POST …/cancel | `reason` | 理由同上；免 PIN；有未取消正式單品項 → `SESSION_HAS_SUBMITTED_ORDERS` |
+| 取消開桌 | `cancelSession` POST …/cancel | （不用帶） | 只要確認、不用理由（1.5.0）；免 PIN；有未取消正式單品項 → `SESSION_HAS_SUBMITTED_ORDERS` |
 | 修改人數 | `updateGuestCount` PATCH …/guest-count | `guestCount` | |
 | 服務費開關 | `setServiceCharge` PUT …/service-charge | `enabled` | 免 PIN |
 | 再看 QR | `getSessionQr` | — | 同 P3 |

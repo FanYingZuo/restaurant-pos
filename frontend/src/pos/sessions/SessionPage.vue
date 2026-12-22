@@ -23,6 +23,7 @@ import {
   type OrderItem,
 } from './detail'
 import ReasonDialog from './ReasonDialog.vue'
+import ConfirmDialog from '../../shared/ui/ConfirmDialog.vue'
 import SessionQr from './SessionQr.vue'
 
 const route = useRoute()
@@ -41,7 +42,6 @@ const showQr = ref(route.query.qr === '1')
 interface CancelAction {
   title: string
   run: (reason: CancelReason) => Promise<ActionOutcome>
-  after?: () => void
 }
 const cancelAction = ref<CancelAction | null>(null)
 
@@ -51,7 +51,6 @@ async function confirmCancel(reason: CancelReason) {
   const outcome = await action.run(reason)
   if (outcome === 'busy') return
   cancelAction.value = null
-  if (outcome === 'done') action.after?.()
 }
 
 function askCancelItem(item: OrderItem) {
@@ -68,12 +67,14 @@ function askCancelOrder(order: Order) {
   }
 }
 
-function askCancelSession() {
-  cancelAction.value = {
-    title: '取消開桌（草稿會一併刪除）',
-    run: flow.cancelSession,
-    after: () => void router.replace('/'),
-  }
+// 取消開桌只要確認、不用理由（卡 16.3，待決 #36）
+const confirmingCancelSession = ref(false)
+
+async function cancelSession() {
+  const outcome = await flow.cancelSession()
+  if (outcome === 'busy') return
+  confirmingCancelSession.value = false
+  if (outcome === 'done') void router.replace('/')
 }
 
 // 修改已送出品項
@@ -226,7 +227,7 @@ onMounted(flow.load)
       <p>小計不含草稿與服務費。</p>
 
       <p v-if="session.status === 'OPEN' && canCancelSession(detail.orders)">
-        <button type="button" :disabled="locked" @click="askCancelSession">取消開桌</button>
+        <button type="button" :disabled="locked" @click="confirmingCancelSession = true">取消開桌</button>
       </p>
     </template>
 
@@ -244,6 +245,15 @@ onMounted(flow.load)
       :busy="state.busy"
       @cancel="cancelAction = null"
       @confirm="confirmCancel"
+    />
+    <ConfirmDialog
+      v-if="confirmingCancelSession"
+      title="取消開桌"
+      message="草稿會一併刪除，桌位回到空桌。"
+      confirm-label="確認取消開桌"
+      :busy="state.busy"
+      @cancel="confirmingCancelSession = false"
+      @confirm="cancelSession"
     />
   </section>
 </template>

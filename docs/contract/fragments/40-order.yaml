@@ -174,12 +174,12 @@
       tags: [order]
       operationId: cancelSession
       summary: 取消開桌（免 PIN）
-      description: 有任何未取消的正式單品項就不可取消；成功後草稿實體刪除、用餐紀錄已取消、桌位回空桌；帳單號不回收。免 PIN。
+      description: 有任何未取消的正式單品項就不可取消；成功後草稿實體刪除、用餐紀錄已取消、桌位回空桌；帳單號不回收。免 PIN、不用理由（1.5.0 起請求內容可省略）。
       parameters:
         - {name: sessionId, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/ReasonRequest'}}}
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/OptionalReasonRequest'}}}
       responses:
         '200': {description: 已取消, content: {application/json: {schema: {$ref: '#/components/schemas/SessionSummary'}}}}
         '400': {$ref: '#/components/responses/E400'}

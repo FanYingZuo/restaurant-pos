@@ -230,11 +230,32 @@ class OrderCancelTest extends OrderTestBase {
         assertThat(status(cancelSession(fresh, "x"))).isEqualTo(200);
     }
 
+    /** 卡 16.3（待決 #36）：取消開桌不用理由；不帶內容、空物件、空白理由都可以，稽核的理由為空。 */
+    @Test
+    void 取消開桌不用理由_不帶內容或空白理由都可以() throws Exception {
+        for (String body : new String[] {null, "{}", "{\"reason\":\"   \"}"}) {
+            long fresh = openSession();
+            MvcResult r = call(post("/api/pos/sessions/" + fresh + "/cancel"), body);
+            assertThat(status(r)).as(String.valueOf(body)).isEqualTo(200);
+            assertThat(sessionStatus(fresh)).isEqualTo("CANCELLED");
+            assertThat(jdbc.queryForObject("SELECT reason FROM audit_log WHERE action = 'SESSION_CANCELLED' AND target_id = ?",
+                    String.class, String.valueOf(fresh))).as(String.valueOf(body)).isNull();
+        }
+    }
+
+    @Test
+    void 取消開桌帶理由仍記入稽核且去前後空白() throws Exception {
+        long fresh = openSession();
+        assertThat(status(cancelSession(fresh, "  客人沒來  "))).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT reason FROM audit_log WHERE action = 'SESSION_CANCELLED' AND target_id = ?",
+                String.class, String.valueOf(fresh))).isEqualTo("客人沒來");
+    }
+
     @Test
     void 取消開桌的錯誤() throws Exception {
         long fresh = openSession();
         assertThat(errorCode(cancelSession(999999, "x"))).isEqualTo("SESSION_NOT_FOUND");
-        assertThat(errorCode(cancelSession(fresh, ""))).isEqualTo("VALIDATION_ERROR");
+        assertThat(errorCode(cancelSession(fresh, "x".repeat(256)))).isEqualTo("VALIDATION_ERROR"); // 卡 16.3：理由可不帶，但帶了不可超過 255 字
         jdbc.update("UPDATE table_session SET checkout_in_progress = TRUE WHERE id = ?", fresh);
         assertThat(errorCode(cancelSession(fresh, "x"))).isEqualTo("CHECKOUT_IN_PROGRESS");
         jdbc.update("UPDATE table_session SET checkout_in_progress = FALSE, pending_recheckout = TRUE WHERE id = ?", fresh);
