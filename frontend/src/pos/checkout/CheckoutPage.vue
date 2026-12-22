@@ -5,6 +5,7 @@ import { DEVICE_APP } from '../../shared/device/deviceApp'
 import PinActionDialog from '../../shared/pin/PinActionDialog.vue'
 import ErrorNotice from '../../shared/ui/ErrorNotice.vue'
 import ReprintButton from '../print/ReprintButton.vue'
+import AmountPad from './AmountPad.vue'
 import { ITEM_STATUS_LABELS, type ActionOutcome } from '../sessions/detail'
 import { createCheckoutFlow, parseAmount, PAYMENT_STATUS_LABELS, type Payment } from './checkout'
 
@@ -163,11 +164,13 @@ onMounted(flow.load)
           </button>
         </div>
         <form class="row" @submit.prevent="pay">
-          <label>實收 <input v-model="received" inputmode="numeric" size="8" class="amount" /></label>
+          <!-- inputmode="none"：平板點輸入框不跳系統鍵盤，用下面的數字鍵盤；實體鍵盤仍可打字（卡 16.5） -->
+          <label>實收 <input v-model="received" inputmode="none" size="8" class="amount" /></label>
           <button type="submit" class="primary" :disabled="state.busy || parseAmount(received) === null">
             {{ state.busy ? '處理中…' : '付款' }}
           </button>
         </form>
+        <AmountPad v-model="received" :disabled="state.busy" />
         <p><button type="button" :disabled="state.busy" @click="askAbandon">放棄結帳</button></p>
       </template>
 

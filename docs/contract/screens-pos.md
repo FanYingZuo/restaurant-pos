@@ -107,7 +107,7 @@
 | 收據預覽 | `getReceiptPreview` GET …/receipt | — | `text`（純文字）與結構化欄位；未完成時付款區塊為 null |
 | 結束不收費（PIN） | `closeWithoutPayment` POST /api/pos/sessions/{sessionId}/close-without-payment | `pin`、`reason` | 僅待重新結帳的用餐紀錄 |
 
-**畫面要點**：快速金額按鈕直接帶入 `receivedAmount`；付足額後帳單 `status=COMPLETED`，桌位回空桌，顯示收據預覽；`unpaid` 為 0 時 `quickAmounts` 為空。
+**畫面要點**：快速金額按鈕直接帶入 `receivedAmount`；實收旁有數字鍵盤（1～9、00、0、退格、清除；最多 9 位、開頭不會是 0），平板點輸入框不跳系統鍵盤（卡 16.5）；付足額後帳單 `status=COMPLETED`，桌位回空桌，顯示收據預覽；`unpaid` 為 0 時 `quickAmounts` 為空。
 **錯誤提示**：`UNSENT_ITEMS_EXIST`（草稿尚有品項，請先送出或清空）、`NOTHING_TO_CHECKOUT`、`PAYMENT_METHOD_DISABLED`、`PAYMENT_AMOUNT_INVALID`、`PAYMENT_IDEMPOTENCY_CONFLICT`（請重新操作，產生新的付款鍵）、`CHECKOUT_NOT_IN_PROGRESS`、`PAYMENT_NOT_REFUNDABLE`、`VOID_FAILED`。
 
 ## P7 報表與日結
