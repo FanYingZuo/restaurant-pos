@@ -44,4 +44,10 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
     @Query("SELECT COUNT(i) FROM OrderItem i, DiningOrder o WHERE i.orderId = o.id AND o.sessionId = :sessionId "
             + "AND o.batchNo IS NOT NULL AND i.status <> restaurant_pos.order.ItemStatus.CANCELLED")
     long countLiveFormal(@Param("sessionId") Long sessionId);
+
+    /** 換桌單（卡 16.7）：該用餐紀錄有未完成正式單品項（待製作或製作中）的站別。 */
+    @Query("SELECT DISTINCT i.station FROM OrderItem i, DiningOrder o WHERE i.orderId = o.id AND o.sessionId = :sessionId "
+            + "AND o.batchNo IS NOT NULL AND i.status IN (restaurant_pos.order.ItemStatus.PENDING, "
+            + "restaurant_pos.order.ItemStatus.IN_PROGRESS)")
+    List<restaurant_pos.shared.model.Station> findUnfinishedStations(@Param("sessionId") Long sessionId);
 }

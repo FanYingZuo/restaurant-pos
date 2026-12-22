@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: 餐廳 QR 點餐＋POS 系統 API 合約
-  version: 1.6.0
+  version: 1.7.0
   description: |
-    **狀態：已凍結 1.6.0（1.0.0 於卡 1.7 確認；1.1.0 加入追蹤編號，使用者 2026-12-01 同意；1.2.0 取消品項／整單／開桌與服務費開關改免 PIN，使用者 2026-12-02 同意；1.3.0 加入看板小計 `listSessionSubtotals`，使用者 2026-12-14 同意；1.4.0 加入今日帳單 `listCheckouts`，使用者 2026-12-15 同意；1.5.0 取消開桌 `cancelSession` 的理由改為可不帶，使用者 2026-12-23 同意；1.6.0 打卡間隔改為只擋連續打同一種卡 `clockIn`／`clockOut`，使用者 2026-12-23 同意）。變更需使用者同意並更新版本。** 規格來源：docs/plan/01-PLAN.md；本檔由 docs/contract/fragments/*.yaml 以 merge.sh 合併產生，請改片段檔，不要直接改本檔。
+    **狀態：已凍結 1.7.0（1.0.0 於卡 1.7 確認；1.1.0 加入追蹤編號，使用者 2026-12-01 同意；1.2.0 取消品項／整單／開桌與服務費開關改免 PIN，使用者 2026-12-02 同意；1.3.0 加入看板小計 `listSessionSubtotals`，使用者 2026-12-14 同意；1.4.0 加入今日帳單 `listCheckouts`，使用者 2026-12-15 同意；1.5.0 取消開桌 `cancelSession` 的理由改為可不帶，使用者 2026-12-23 同意；1.6.0 打卡間隔改為只擋連續打同一種卡 `clockIn`／`clockOut`，使用者 2026-12-23 同意；1.7.0 加入換桌 `moveSession` 與列印類型 `MOVE`，使用者 2026-12-23 同意）。變更需使用者同意並更新版本。** 規格來源：docs/plan/01-PLAN.md；本檔由 docs/contract/fragments/*.yaml 以 merge.sh 合併產生，請改片段檔，不要直接改本檔。
 
     ## 通則（01-PLAN §4.4、§4.5、§4.8）
     - JSON、欄位駝峰；成功直接回物件或陣列，不包外層；null 照樣輸出；ID 為數字；帳單號為三位數補零字串（如 "001"）。
@@ -812,6 +812,23 @@ paths:
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
       x-error-codes: {400: [VALIDATION_ERROR], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS]}
+  /api/pos/sessions/{sessionId}/move:
+    post:
+      tags: [table]
+      operationId: moveSession
+      summary: 換桌（免 PIN，寫稽核）
+      description: 1.7.0 新增。使用中、非結帳中、非待重新結帳的用餐紀錄換到另一張空桌；帳單號、token、QR、訂單都不變。先鎖用餐紀錄再鎖目標桌位。寫稽核（只記裝置，前後桌號）；KDS 兩站整板重新載入；有未完成品項的站別各印一張換桌單。目標與原桌相同回 VALIDATION_ERROR。
+      parameters:
+        - {name: sessionId, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MoveSessionRequest'}}}
+      responses:
+        '200': {description: 已換桌, content: {application/json: {schema: {$ref: '#/components/schemas/SessionSummary'}}}}
+        '400': {$ref: '#/components/responses/E400'}
+        '404': {$ref: '#/components/responses/E404'}
+        '409': {$ref: '#/components/responses/E409'}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [SESSION_NOT_FOUND, TABLE_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS, TABLE_OCCUPIED, CONCURRENT_MODIFICATION]}
   /api/pos/sessions/subtotals:
     get:
       tags: [order]
@@ -1867,6 +1884,11 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 50}
         priceDelta: {type: number, minimum: 0, maximum: 9999999}
+    MoveSessionRequest:
+      type: object
+      required: [tableId]
+      properties:
+        tableId: {type: integer, format: int64, description: 目標桌位（須為未刪除的空桌）}
     TableShape:
       type: string
       enum: [SQUARE, ROUND, RECTANGLE]
@@ -2502,8 +2524,8 @@ components:
           items: {$ref: '#/components/schemas/ShiftRecord'}
     PrintJobType:
       type: string
-      description: QR 單／廚房單／修改單／取消單／收據
-      enum: [QR, KITCHEN, MODIFY, CANCEL, RECEIPT]
+      description: QR 單／廚房單／修改單／取消單／收據／換桌單（MOVE 於 1.7.0 新增；相關編號為用餐紀錄）
+      enum: [QR, KITCHEN, MODIFY, CANCEL, RECEIPT, MOVE]
     PrintJobStatus:
       type: string
       description: 待列印／已列印／失敗

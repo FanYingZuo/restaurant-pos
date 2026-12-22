@@ -35,6 +35,17 @@ class TicketFormatterTest {
     }
 
     @Test
+    void 換桌單格式_原桌號到新桌號_帳單號與時間() {
+        String expected = """
+                ================================
+                【換桌】桌號 A1 → B2
+                帳單 003　14:05
+                ================================
+                """;
+        assertThat(TicketFormatter.moveTicket("A1", "B2", "003", "14:05")).isEqualTo(expected);
+    }
+
+    @Test
     void 沒有訂單備註時不印訂單備註那一行() {
         String text = TicketFormatter.kitchenTicket(HEADER, ITEMS, "");
         assertThat(text).doesNotContain("訂單備註");

@@ -166,6 +166,12 @@ public class TableSession {
         this.closedAt = now;
     }
 
+    /** 換桌（卡 16.7）：桌位與占用桌位都改為新桌；帳單號、token、訂單不變。 */
+    public void moveTo(Long newTableId) {
+        this.tableId = newTableId;
+        this.occupyingTableId = newTableId;
+    }
+
     /** 占桌重開：原桌空著，回到使用中並重新占桌。 */
     public void reopenOccupying() {
         this.status = SessionStatus.OPEN;

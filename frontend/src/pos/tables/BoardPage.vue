@@ -2,15 +2,20 @@
 import { computed, inject, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { DEVICE_APP } from '../../shared/device/deviceApp'
+import ConfirmDialog from '../../shared/ui/ConfirmDialog.vue'
+import { createDragSort, sortIdAt } from '../../shared/ui/dragSort'
 import ErrorNotice from '../../shared/ui/ErrorNotice.vue'
 import { toFailure, type Failure } from '../../shared/ui/failure'
 import type { SessionSummary, TableView } from '../types'
 import {
   boardSize,
+  canMoveTo,
   clampScale,
   fitScale,
+  isDrag,
   loadBoard,
   loadSubtotals,
+  moveSession,
   openTable,
   parseGuestCount,
   pinchScale,
@@ -56,6 +61,10 @@ async function load() {
 }
 
 function select(table: TableView) {
+  if (suppressClick) {
+    suppressClick = false // 拖曳放開後瀏覽器仍會送出 click，不要因此進入用餐詳情
+    return
+  }
   openFailure.value = null
   if (table.session) {
     void router.push(`/sessions/${table.session.id}`)
@@ -113,6 +122,74 @@ function pointerUp(event: PointerEvent) {
   if (pointers.size < 2) pinch = null
 }
 
+// ---- 拖曳換桌（卡 16.7，待決 #37） ----
+// 按住使用中、非結帳中的桌，移動超過 10 像素才開始拖曳（沒移動仍是點一下）；拖到空桌放開 → 確認後換桌。
+const tableById = (id: number | null) => tables.value.find((t) => t.id === id) ?? null
+const moveDrag = createDragSort({
+  // 只把「可以換過去的空桌」當成目標
+  hitTest: (x, y) => {
+    const from = tableById(moveDrag.dragging.value)
+    const to = tableById(sortIdAt(document.elementFromPoint(x, y), 'tables'))
+    return from && to && canMoveTo(from, to) ? to.id : null
+  },
+  onDrop: (fromId, toId) => {
+    const from = tableById(fromId)
+    const to = tableById(toId)
+    if (from && to) moving.value = { from, to }
+  },
+})
+const draggingFrom = computed(() => tableById(moveDrag.dragging.value))
+let press: { pointerId: number; tableId: number; x: number; y: number } | null = null
+let suppressClick = false
+
+const moving = ref<{ from: TableView; to: TableView } | null>(null)
+const movingBusy = ref(false)
+const moveFailure = ref<Failure | null>(null)
+
+function tableDown(event: PointerEvent, table: TableView) {
+  suppressClick = false
+  // pointers 只有「其他」手指（看板的縮放處理在冒泡階段才加入這一指）
+  if (event.button !== 0 || !table.session || table.session.checkoutInProgress || pointers.size > 0) return
+  ;(event.currentTarget as Element).setPointerCapture(event.pointerId)
+  press = { pointerId: event.pointerId, tableId: table.id, x: event.clientX, y: event.clientY }
+}
+
+function tableMove(event: PointerEvent) {
+  if (!press || event.pointerId !== press.pointerId) return
+  if (pointers.size > 1) {
+    cancelMoveDrag() // 第二根手指放下：要縮放，不是換桌
+    return
+  }
+  if (moveDrag.dragging.value === null) {
+    if (!isDrag(press, { x: event.clientX, y: event.clientY })) return
+    moveDrag.start(press.tableId)
+  }
+  moveDrag.move(event.clientX, event.clientY)
+}
+
+function tableUp(event: PointerEvent) {
+  if (!press || event.pointerId !== press.pointerId) return
+  if (moveDrag.dragging.value !== null) suppressClick = true
+  press = null
+  moveDrag.end()
+}
+
+function cancelMoveDrag() {
+  press = null
+  moveDrag.cancel()
+}
+
+async function confirmMove() {
+  const target = moving.value
+  if (!target?.from.session || movingBusy.value) return
+  movingBusy.value = true
+  const result = await moveSession(client, target.from.session.id, target.to.id)
+  movingBusy.value = false
+  moving.value = null
+  moveFailure.value = result.ok ? null : result.failure
+  await load()
+}
+
 onMounted(load)
 </script>
 
@@ -129,8 +206,10 @@ onMounted(load)
       <p><button type="button" @click="load">重試</button></p>
     </ErrorNotice>
     <ErrorNotice :failure="openFailure" />
+    <ErrorNotice :failure="moveFailure" />
     <p v-if="loading && !tables.length" role="status">載入中…</p>
     <p v-else-if="!tables.length && !loadFailure">目前沒有桌位。</p>
+    <p v-else class="hint">換桌：按住使用中的桌，拖到空桌放開。</p>
 
     <div
       v-show="tables.length"
@@ -148,7 +227,19 @@ onMounted(load)
             v-for="table in tables"
             :key="table.id"
             type="button"
-            :class="['table', table.shape.toLowerCase(), { busy: table.inUse }]"
+            :class="[
+              'table',
+              table.shape.toLowerCase(),
+              {
+                busy: table.inUse,
+                movable: table.session && !table.session.checkoutInProgress,
+                dragging: moveDrag.dragging.value === table.id,
+                'drop-ok': draggingFrom !== null && canMoveTo(draggingFrom, table),
+                'drop-target': moveDrag.over.value === table.id,
+              },
+            ]"
+            data-sort-list="tables"
+            :data-sort-id="table.id"
             :style="{
               left: `${table.x}px`,
               top: `${table.y}px`,
@@ -156,6 +247,10 @@ onMounted(load)
               height: `${table.height}px`,
             }"
             @click="select(table)"
+            @pointerdown="tableDown($event, table)"
+            @pointermove="tableMove"
+            @pointerup="tableUp"
+            @pointercancel="cancelMoveDrag"
           >
             <strong>{{ table.tableNo }}</strong>
             <template v-if="table.session">
@@ -177,6 +272,16 @@ onMounted(load)
         </button>
       </li>
     </ul>
+
+    <ConfirmDialog
+      v-if="moving"
+      :title="`換桌：${moving.from.tableNo} → ${moving.to.tableNo}`"
+      message="帳單號與已點的餐都會跟著換過去；有未完成餐點的廚房會收到換桌單。"
+      confirm-label="確認換桌"
+      :busy="movingBusy"
+      @cancel="moving = null"
+      @confirm="confirmMove"
+    />
 
     <div v-if="choosing" class="backdrop">
       <form class="dialog" @submit.prevent="confirmOpen">
@@ -238,6 +343,24 @@ onMounted(load)
 }
 .table.busy {
   background: #ffd54f;
+}
+/* 拖曳換桌（卡 16.7）：手指按住使用中的桌可以拖，不讓瀏覽器拿去捲動 */
+.table.movable {
+  touch-action: none;
+}
+.table.dragging {
+  opacity: 0.5;
+}
+.table.drop-ok {
+  outline: 3px dashed #2e7d32;
+}
+.table.drop-target {
+  outline: 3px solid #2e7d32;
+  background: #c8e6c9;
+}
+.hint {
+  color: #555;
+  font-size: 0.9rem;
 }
 .dialog {
   display: flex;

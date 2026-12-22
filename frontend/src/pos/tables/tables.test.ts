@@ -1,7 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../shared/api/errors'
 import type { TableView } from '../types'
-import { boardSize, clampScale, fitScale, loadBoard, loadSubtotals, openTable, parseGuestCount, pinchScale } from './tables'
+import {
+  boardSize,
+  canMoveTo,
+  clampScale,
+  fitScale,
+  isDrag,
+  loadBoard,
+  loadSubtotals,
+  moveSession,
+  openTable,
+  parseGuestCount,
+  pinchScale,
+} from './tables'
 
 const table = (id: number, sessionId: number | null, extra: Partial<TableView> = {}): TableView =>
   ({
@@ -128,5 +140,44 @@ describe('開桌', () => {
       throw new ApiError('network', null, null, 'trace-open')
     })
     await expect(openTable({ request } as never, 3, 2)).resolves.toMatchObject({ ok: false, reload: true })
+  })
+})
+
+describe('換桌（卡 16.7）', () => {
+  it('只能從使用中、非結帳中的桌，拖到另一張空桌', () => {
+    const seated = table(1, 11)
+    const empty = table(2, null)
+    expect(canMoveTo(seated, empty)).toBe(true)
+    expect(canMoveTo(seated, table(3, 12))).toBe(false) // 目標有客人
+    expect(canMoveTo(empty, table(4, null))).toBe(false) // 來源是空桌
+    expect(canMoveTo(seated, seated)).toBe(false)
+    const paying = table(5, 13, { session: { id: 13, checkoutInProgress: true } as TableView['session'] })
+    expect(canMoveTo(paying, empty)).toBe(false) // 結帳中不能換
+  })
+
+  it('移動超過 10 像素才算拖曳，否則仍是點一下', () => {
+    expect(isDrag({ x: 0, y: 0 }, { x: 6, y: 8 })).toBe(false) // 剛好 10
+    expect(isDrag({ x: 0, y: 0 }, { x: 0, y: 10.5 })).toBe(true)
+    expect(isDrag({ x: 5, y: 5 }, { x: -3, y: 5 })).toBe(false)
+  })
+
+  it('成功：送出目標桌位編號', async () => {
+    const request = vi.fn(async () => ({ id: 11 }))
+    await expect(moveSession({ request } as never, 11, 2)).resolves.toEqual({ ok: true })
+    expect(request).toHaveBeenCalledWith('POST', '/api/pos/sessions/11/move', { body: { tableId: 2 } })
+  })
+
+  it.each([
+    ['TABLE_OCCUPIED', '目標桌剛被使用，請換一張空桌'],
+    ['CHECKOUT_IN_PROGRESS', '結帳進行中，無法執行此操作'],
+    ['TABLE_NOT_FOUND', '找不到桌位'],
+  ])('%s 的提示', async (code, message) => {
+    const request = vi.fn(async () => {
+      throw new ApiError('server', code, 409, 'trace-move')
+    })
+    await expect(moveSession({ request } as never, 11, 2)).resolves.toEqual({
+      ok: false,
+      failure: { message, requestId: 'trace-move' },
+    })
   })
 })

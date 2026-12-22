@@ -177,6 +177,37 @@ public class TableSessionService {
         });
     }
 
+    // ---- 換桌（卡 16.7，待決 #37） ----
+
+    /**
+     * 換到另一張空桌：免 PIN；寫稽核（只記裝置，前後桌號）；發佈用餐換桌。
+     * 鎖順序（§4.6）：用餐紀錄 → 目標桌位。鎖到目標桌位之後才做一般查詢，才看得到別人剛提交的開桌或換桌；
+     * 占桌欄位的唯一索引是最後防線（衝突轉 CONCURRENT_MODIFICATION）。
+     */
+    public SessionSummary move(long sessionId, Long tableId) {
+        if (tableId == null) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR);
+        }
+        return tx.execute(status -> {
+            TableSession s = lockEditableEntity(sessionId);
+            if (tableId.equals(s.getTableId())) {
+                throw new ApiException(ErrorCode.VALIDATION_ERROR);
+            }
+            DiningTable target = tables.lockLiveById(tableId)
+                    .orElseThrow(() -> new ApiException(ErrorCode.TABLE_NOT_FOUND));
+            if (sessions.findOccupying(tableId).isPresent()) {
+                throw new ApiException(ErrorCode.TABLE_OCCUPIED);
+            }
+            String fromTableNo = tables.findById(s.getTableId()).map(DiningTable::getTableNo).orElse("");
+            s.moveTo(tableId);
+            sessions.saveAndFlush(s);
+            audit.record(AuditEntry.of("SESSION_MOVED", "table_session", sessionId)
+                    .withChange(fromTableNo, target.getTableNo()));
+            events.publishEvent(new SessionMovedEvent(sessionId, fromTableNo));
+            return SessionSummary.of(s, target.getTableNo(), time.now());
+        });
+    }
+
     /** 鎖定用餐紀錄並檢查「使用中且非結帳中、非待重新結帳」。 */
     private TableSession lockEditableEntity(long sessionId) {
         TableSession s = sessions.lockById(sessionId).orElseThrow(() -> new ApiException(ErrorCode.SESSION_NOT_FOUND));

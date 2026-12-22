@@ -2,7 +2,7 @@ import { shallowRef } from 'vue'
 import { toFailure, type Failure } from '../../shared/ui/failure'
 import type { Requester } from '../admin/admin'
 
-export type PrintJobType = 'QR' | 'KITCHEN' | 'MODIFY' | 'CANCEL' | 'RECEIPT'
+export type PrintJobType = 'QR' | 'KITCHEN' | 'MODIFY' | 'CANCEL' | 'RECEIPT' | 'MOVE'
 export type PrintJobStatus = 'PENDING' | 'PRINTED' | 'FAILED'
 export type PrintJobSource = 'EVENT' | 'REPRINT'
 
@@ -27,6 +27,7 @@ export const TYPE_LABELS: Record<PrintJobType, string> = {
   MODIFY: '修改單',
   CANCEL: '取消單',
   RECEIPT: '收據',
+  MOVE: '換桌單',
 }
 
 export const STATUS_LABELS: Record<PrintJobStatus, string> = { PENDING: '待列印', PRINTED: '已列印', FAILED: '失敗' }
@@ -42,13 +43,14 @@ export function problemText(job: PrintJobSummary): string {
     : `等待列印超過 30 秒（已試 ${job.attempts} 次，仍會自動重試）`
 }
 
-/** 相關編號：QR 單是用餐紀錄、廚房／修改／取消單是訂單、收據是帳單。 */
+/** 相關編號：QR 單與換桌單是用餐紀錄、廚房／修改／取消單是訂單、收據是帳單。 */
 const RELATED_LABELS: Record<PrintJobType, string> = {
   QR: '用餐紀錄',
   KITCHEN: '訂單',
   MODIFY: '訂單',
   CANCEL: '訂單',
   RECEIPT: '帳單',
+  MOVE: '用餐紀錄',
 }
 
 export const relatedText = (job: PrintJobSummary) =>

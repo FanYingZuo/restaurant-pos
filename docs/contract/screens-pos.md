@@ -40,8 +40,9 @@
 | 載入版面與桌況 | `listTables` GET /api/pos/tables | `id`、`tableNo`、`shape`、`width`、`height`、`x`、`y`、`area`、`inUse`、`session`（`id`、`billNo`、`status`、`guestCount`、`checkoutInProgress`、`pendingRecheckout`） |
 | 使用中桌的小計 | `listSessionSubtotals` GET /api/pos/sessions/subtotals?ids=… | `sessionId`、`subtotal`（所有使用中桌一次查詢，每 100 桌一個請求；合約 1.3.0 起取代每桌各呼叫一次 `getSessionDetail`） |
 | 待重新結帳清單 | `listPendingRecheckout` GET /api/pos/sessions/pending-recheckout | `id`、`tableNo`、`billNo`、`guestCount` |
+| 換桌（卡 16.7，1.7.0） | `moveSession` POST /api/pos/sessions/{sessionId}/move，送 `tableId` | 成功後重新載入看板；`TABLE_OCCUPIED`（目標桌剛被使用）也重新載入 |
 
-**互動**：點空桌 → P3 開桌；點使用中桌 → P5 用餐詳情；點待重新結帳項目 → P5（只能做結帳相關操作）。
+**互動**：點空桌 → P3 開桌；點使用中桌 → P5 用餐詳情；點待重新結帳項目 → P5（只能做結帳相關操作）。按住使用中、非結帳中的桌，移動超過 10 像素就開始拖曳（沒移動仍是點一下）；拖到空桌放開 → 確認後換桌。拖曳中放下第二根手指（要縮放）會取消拖曳。
 **更新方式**：進入畫面與每次操作後重新載入（POS 不訂閱推播；若日後要即時更新，用 `/ws` 的 `BOARD_RELOAD` 觸發重新載入）。
 
 ## P3 開桌＋顯示 QR

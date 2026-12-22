@@ -30,7 +30,15 @@ const job = (over: Partial<PrintJobSummary> = {}): PrintJobSummary => ({
 
 describe('列印問題的顯示文字', () => {
   it('類型、狀態、來源與合約一致', () => {
-    expect(TYPE_LABELS).toEqual({ QR: 'QR 單', KITCHEN: '廚房單', MODIFY: '修改單', CANCEL: '取消單', RECEIPT: '收據' })
+    // 合約 1.7.0 加入換桌單 MOVE（卡 16.7）
+    expect(TYPE_LABELS).toEqual({
+      QR: 'QR 單',
+      KITCHEN: '廚房單',
+      MODIFY: '修改單',
+      CANCEL: '取消單',
+      RECEIPT: '收據',
+      MOVE: '換桌單',
+    })
     expect(STATUS_LABELS).toEqual({ PENDING: '待列印', PRINTED: '已列印', FAILED: '失敗' })
     expect(SOURCE_LABELS).toEqual({ EVENT: '業務事件', REPRINT: '手動重印' })
   })
@@ -51,6 +59,7 @@ describe('列印問題的顯示文字', () => {
     expect(relatedText(job({ type: 'MODIFY', relatedId: 31 }))).toBe('訂單 #31')
     expect(relatedText(job({ type: 'CANCEL', relatedId: 31 }))).toBe('訂單 #31')
     expect(relatedText(job({ type: 'RECEIPT', relatedId: 5 }))).toBe('帳單 #5')
+    expect(relatedText(job({ type: 'MOVE', relatedId: 12 }))).toBe('用餐紀錄 #12')
     expect(relatedText(job({ relatedId: null }))).toBe('')
   })
 

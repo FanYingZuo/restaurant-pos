@@ -146,7 +146,29 @@
         '404': {$ref: '#/components/responses/E404'}
         '409': {$ref: '#/components/responses/E409'}
       x-error-codes: {400: [VALIDATION_ERROR], 404: [SESSION_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS]}
+  /api/pos/sessions/{sessionId}/move:
+    post:
+      tags: [table]
+      operationId: moveSession
+      summary: 換桌（免 PIN，寫稽核）
+      description: 1.7.0 新增。使用中、非結帳中、非待重新結帳的用餐紀錄換到另一張空桌；帳單號、token、QR、訂單都不變。先鎖用餐紀錄再鎖目標桌位。寫稽核（只記裝置，前後桌號）；KDS 兩站整板重新載入；有未完成品項的站別各印一張換桌單。目標與原桌相同回 VALIDATION_ERROR。
+      parameters:
+        - {name: sessionId, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MoveSessionRequest'}}}
+      responses:
+        '200': {description: 已換桌, content: {application/json: {schema: {$ref: '#/components/schemas/SessionSummary'}}}}
+        '400': {$ref: '#/components/responses/E400'}
+        '404': {$ref: '#/components/responses/E404'}
+        '409': {$ref: '#/components/responses/E409'}
+      x-error-codes: {400: [VALIDATION_ERROR], 404: [SESSION_NOT_FOUND, TABLE_NOT_FOUND], 409: [SESSION_NOT_OPEN, SESSION_PENDING_RECHECKOUT, CHECKOUT_IN_PROGRESS, TABLE_OCCUPIED, CONCURRENT_MODIFICATION]}
 # @schemas
+    MoveSessionRequest:
+      type: object
+      required: [tableId]
+      properties:
+        tableId: {type: integer, format: int64, description: 目標桌位（須為未刪除的空桌）}
     TableShape:
       type: string
       enum: [SQUARE, ROUND, RECTANGLE]

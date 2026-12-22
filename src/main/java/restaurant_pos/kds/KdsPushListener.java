@@ -16,6 +16,7 @@ import restaurant_pos.order.OrderSubmittedEvent;
 import restaurant_pos.shared.model.Station;
 import restaurant_pos.shared.push.Pusher;
 import restaurant_pos.table.SessionCancelledEvent;
+import restaurant_pos.table.SessionMovedEvent;
 
 /**
  * 推播監聽器（§4.7，S6 卡 6.4）：交易<b>提交後</b>執行，重新讀取資料，例外只記日誌、不影響 API 結果。
@@ -25,6 +26,7 @@ import restaurant_pos.table.SessionCancelledEvent;
  * 品項修改、開始製作   → 新增或更新；讀不到（已不在清單上）就改送移除
  * 品項完成、取消       → 移除
  * 用餐取消（含結束不收費）→ 兩站整板重新載入
+ * 用餐換桌（卡 16.7）     → 兩站整板重新載入（品項的桌號變了）
  * 結帳完成、結帳作廢   → 不推播
  * </pre>
  */
@@ -72,11 +74,18 @@ public class KdsPushListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onSessionCancelled(SessionCancelledEvent event) {
-        safely("用餐取消", () -> {
-            for (Station station : Station.values()) {
-                pusher.push(topic(station), KdsMessage.BoardReload.create());
-            }
-        });
+        safely("用餐取消", this::reloadAllStations);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onSessionMoved(SessionMovedEvent event) {
+        safely("用餐換桌", this::reloadAllStations);
+    }
+
+    private void reloadAllStations() {
+        for (Station station : Station.values()) {
+            pusher.push(topic(station), KdsMessage.BoardReload.create());
+        }
     }
 
     private void upsert(StationItem found) {

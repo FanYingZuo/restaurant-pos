@@ -30,6 +30,43 @@
 
 ---
 
+## 2026-12-23　卡 16.7 換桌（待決 #37，合約 1.7.0）
+- 做了：
+  - 後端：新增換桌 API `moveSession`（POST /api/pos/sessions/{sessionId}/move，送 `tableId`，回 SessionSummary）。
+    - 規則：只有使用中、非結帳中、非待重新結帳的用餐紀錄能換，目標要是未刪除的空桌；免 PIN。
+    - 換桌後，用餐紀錄的桌位與占用桌位改成新桌；帳單號、token、QR、訂單都不變。
+    - 寫稽核 `SESSION_MOVED`：只記裝置，前值與後值是前後桌號。發佈「用餐換桌」事件。
+    - 鎖順序照 §4.6：先鎖用餐紀錄，再鎖目標桌位。一般查詢都放在鎖到目標桌位之後，才看得到別人剛提交的開桌或換桌；占桌欄位的唯一索引是最後防線。
+  - 事件（§4.7 表已在 12-23 同步）：
+    - KDS：兩站整板重新載入，品項會改顯示新桌號。
+    - 列印：有未完成品項（待製作或製作中）的站別，各印一張換桌單（新列印類型 `MOVE`，相關編號是用餐紀錄）；沒有未完成品項就不印。
+    - 換桌單內容：「【換桌】桌號 原 → 新」「帳單 號碼　時間」，前後各一條雙線。
+  - 前端桌位看板：
+    - 按住使用中、非結帳中的桌，移動超過 10 像素才開始拖曳；沒移動仍是點一下，進入用餐詳情。
+    - 拖曳中，可以換過去的空桌顯示綠色虛線框，指到的那張變實線綠底。放開後跳出共用確認框「換桌：A1 → A2」，確認後重新載入看板。
+    - 拖曳放開後，瀏覽器仍會送出一次 click，要擋掉，不然會跑進用餐詳情。放下第二根手指（要縮放）就取消拖曳。使用中的桌設 `touch-action: none`，手指拖曳時不會捲動。
+    - 看板加一行提示「換桌：按住使用中的桌，拖到空桌放開」。
+  - 列印問題頁：認得新類型「換桌單」，相關編號顯示「用餐紀錄」。
+- 動到的程式碼：
+  - 後端新增：table/SessionMovedEvent。
+  - 後端修改：table/TableSession（`moveTo`）、TableSessionService（`move`）、TableSessionController（端點）；kds/KdsPushListener（`onSessionMoved`，與取消共用 `reloadAllStations`）；order/OrderPrintListener（`onSessionMoved`）、OrderItemRepository（`findUnfinishedStations`）、TicketFormatter（`moveTicket`）；shared/print/PrintEnums（`MOVE`）。
+  - 後端測試新增：table/MoveSessionTest（8 個，含兩個併發）。修改（加測試）：print/PrintListenerTest（+3）、kds/KdsWebSocketTest（+1）、order/TicketFormatterTest（+1）、support/TableEventProbe（記錄換桌事件）。
+  - 前端修改：pos/tables/tables.ts（`canMoveTo`、`isDrag`、`moveSession`）、tables.test.ts（+6）、BoardPage.vue；pos/print/print.ts、print.test.ts（依合約加 MOVE）。
+  - 文件：docs/contract 的 fragments 30（路徑與 `MoveSessionRequest`）、90（`PrintJobType` 加 `MOVE`）、00（版本 1.7.0），合併後的 openapi.yaml，screens-pos.md P2；docs/acceptance-s16.md 新增 1.5 節（五項的畫面驗收）；02-TODO。
+- 測試：
+  - 先放空殼（事件型別、換桌單回空字串）讓測試能編譯，跑一次確認 11 個失敗、1 個錯誤，原因都是功能還不存在。
+    - 「同時開桌與換桌到同一張桌只有一個成功」在舊程式也會過（換桌 API 不存在、開桌成功），實作後仍是有效的併發檢查。
+  - 實作後：MoveSessionTest 8/8、PrintListenerTest 13/13、KdsWebSocketTest 22/22、TicketFormatterTest 10/10。
+  - 前端：先確認 8 個失敗（函式不存在、合約多了 MOVE），實作後 Vitest 595/595，打包（含型別檢查）成功，BoardPage 模板檢查 0／0／0。
+  - 完整後端測試 876/876（3 分 35 秒；含 16.4 的改動，16.4 之後第一次完整跑）。這次記憶體監看的背景程式沒有產生紀錄檔，最低可用記憶體沒有量到；開跑前約 970 MB。
+  - 畫面驗收：拖曳要在真的平板與電腦上試，列在 docs/acceptance-s16.md 1.5 節，等使用者在 16.2 一起走。
+- 決定（AI 草擬，供事後審）：
+  1. 換到原桌回 VALIDATION_ERROR；請求沒帶 `tableId` 也回 VALIDATION_ERROR。沒有新增錯誤碼、設定、資料表或欄位。
+  2. 換桌單只寫桌號、帳單號、時間（照規格），不列品項；廚房看 KDS（會整板重新載入成新桌號）對照。
+  3. 拖曳門檻 10 像素，只在前端；放開後顯示確認框，不會一放開就換。
+- 待決：無
+- 下一步：五張卡做完，回到 16.2 總驗收（使用者手動）。同時依使用者要求，開始全系統抓 bug 的迴圈。
+
 ## 2026-12-23　卡 16.6 菜單分類與品項拖曳排序（待決 #35）
 - 做了：菜單管理的分類清單與品項表格，每列前面多一個「≡」拖曳把手。按住拖到另一列放開，就照新順序存檔。上移／下移按鈕保留（鍵盤操作也能用）。
   - 用 Pointer Events，滑鼠、手指、觸控筆都可以，不加套件。把手設 `touch-action: none`，手指拖曳時畫面不會捲動。

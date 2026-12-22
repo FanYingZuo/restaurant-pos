@@ -16,6 +16,8 @@ import restaurant_pos.shared.model.Station;
 import restaurant_pos.shared.print.PrintEnums.PrintJobType;
 import restaurant_pos.shared.print.PrintJobService;
 import restaurant_pos.shared.time.BusinessDayService;
+import restaurant_pos.table.SessionMovedEvent;
+import restaurant_pos.table.TableDtos.SessionSummary;
 import restaurant_pos.table.TableSessionService;
 
 /**
@@ -82,6 +84,19 @@ public class OrderPrintListener {
         Instant at = item.getCancelledAt() == null ? time.now() : item.getCancelledAt();
         printJobs.enqueue(PrintJobType.CANCEL, item.getStation().name(),
                 TicketFormatter.cancelTicket(header(order, at), List.of(ticket), order.getNote()), order.getId());
+    }
+
+    /** 用餐換桌（卡 16.7）→ 有未完成品項的站別各一張換桌單；沒有就不印。 */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void onSessionMoved(SessionMovedEvent e) {
+        List<Station> stations = items.findUnfinishedStations(e.sessionId()).stream().sorted().toList();
+        if (stations.isEmpty()) {
+            return;
+        }
+        SessionSummary session = sessions.summary(e.sessionId());
+        String text = TicketFormatter.moveTicket(e.fromTableNo(), session.tableNo(), session.billNo(),
+                time.inBusinessZone(time.now()).format(HHMM));
+        stations.forEach(station -> printJobs.enqueue(PrintJobType.MOVE, station.name(), text, e.sessionId()));
     }
 
     private Header header(DiningOrder order, Instant at) {

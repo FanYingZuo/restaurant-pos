@@ -76,6 +76,56 @@ class PrintListenerTest extends PrintTestBase {
         assertThat(jobRows("CANCEL")).hasSize(2);
     }
 
+    // ---- 卡 16.7 換桌單 ----
+
+    private long emptyTable(String tableNo) {
+        return insert("INSERT INTO dining_table (table_no, capacity, shape, width, height, x, y, area, created_at) "
+                + "VALUES (?, 4, 'SQUARE', 64, 64, 0, 0, '', NOW(6))", tableNo);
+    }
+
+    private String tableNoOf(long sessionId) {
+        return jdbc.queryForObject("SELECT t.table_no FROM table_session s JOIN dining_table t ON t.id = s.table_id "
+                + "WHERE s.id = ?", String.class, sessionId);
+    }
+
+    private MvcResult moveTo(long sessionId, long tableId) throws Exception {
+        return call(post("/api/pos/sessions/" + sessionId + "/move"), "{\"tableId\":" + tableId + "}");
+    }
+
+    @Test
+    void 換桌_有未完成品項的站別各印一張換桌單() throws Exception {
+        long s = openSession();
+        submitStandardOrder(s, "r1"); // K1 牛肉麵、K2 小菜
+        String from = tableNoOf(s);
+        assertThat(status(moveTo(s, emptyTable("Z9")))).isEqualTo(200);
+        assertThat(jobRows("MOVE")).hasSize(2);
+        assertThat(jobRows("MOVE").get(0).get("target")).isEqualTo("K1");
+        assertThat(jobRows("MOVE").get(1).get("target")).isEqualTo("K2");
+        assertThat(((Number) jobRows("MOVE").get(0).get("related_id")).longValue()).isEqualTo(s);
+        assertThat(maskedContent(lastJobId("MOVE"))).contains("【換桌】桌號 " + from + " → Z9", "帳單 001　08:00");
+    }
+
+    @Test
+    void 換桌_已完成或已取消的品項不算_沒有未完成品項就不印() throws Exception {
+        long s = openSession();
+        JsonNode order = submitStandardOrder(s, "r1");
+        cancelItem(itemIdByName(order, "小菜"), "不要了");
+        moveTo(s, emptyTable("Z8"));
+        assertThat(jobRows("MOVE")).hasSize(1);
+        assertThat(jobRows("MOVE").get(0).get("target")).isEqualTo("K1");
+        jdbc.update("UPDATE order_item SET status = 'DONE' WHERE id = ?", itemIdByName(order, "牛肉麵"));
+        moveTo(s, emptyTable("Z7"));
+        assertThat(jobRows("MOVE")).hasSize(1);
+    }
+
+    @Test
+    void 換桌_只有草稿不印換桌單() throws Exception {
+        long s = openSession();
+        addDraft(s, sideId, 1);
+        assertThat(status(moveTo(s, emptyTable("Z9")))).isEqualTo(200);
+        assertThat(jobRows("MOVE")).isEmpty();
+    }
+
     @Test
     void 結帳完成_收據內容與收據預覽相同() throws Exception {
         long s = openSession();

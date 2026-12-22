@@ -20,6 +20,7 @@ import java.util.List;
  * 訂單備註：不要香菜
  * </pre>
  * 修改單在表頭下方加「【修改後】」；取消單加「【取消】」，且每項下方加「取消原因：…」。
+ * 換桌單（卡 16.7）只有「【換桌】桌號 原 → 新」與「帳單 號碼　時間」兩行，前後各一條雙線。
  */
 public final class TicketFormatter {
 
@@ -56,6 +57,14 @@ public final class TicketFormatter {
     /** 取消單：標註「取消」，每項加取消原因。 */
     public static String cancelTicket(Header header, List<TicketItem> items, String orderNote) {
         return build(header, "【取消】", items, orderNote);
+    }
+
+    /** 換桌單（卡 16.7）：原桌號 → 新桌號、帳單號、時間。 */
+    public static String moveTicket(String fromTableNo, String toTableNo, String billNo, String timeText) {
+        return DOUBLE_LINE + '\n'
+                + "【換桌】桌號 " + fromTableNo + " → " + toTableNo + '\n'
+                + "帳單 " + billNo + "　" + timeText + '\n'
+                + DOUBLE_LINE + '\n';
     }
 
     private static String build(Header header, String tag, List<TicketItem> items, String orderNote) {

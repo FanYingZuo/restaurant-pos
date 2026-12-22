@@ -267,6 +267,18 @@ class KdsWebSocketTest extends OrderTestBase {
     }
 
     @Test
+    void 換桌_兩站整板重新載入() throws Exception {
+        long s = openSession();
+        long target = insert("INSERT INTO dining_table (table_no, capacity, shape, width, height, x, y, area, created_at) "
+                + "VALUES ('Z9', 4, 'SQUARE', 64, 64, 0, 0, '', NOW(6))");
+        WsTestClient k1 = subscribed("K1");
+        WsTestClient k2 = subscribed("K2");
+        call(post("/api/pos/sessions/" + s + "/move"), "{\"tableId\":" + target + "}");
+        assertThat(next(k1).get("type")).isEqualTo("BOARD_RELOAD");
+        assertThat(next(k2).get("type")).isEqualTo("BOARD_RELOAD");
+    }
+
+    @Test
     void 草稿操作不推播() throws Exception {
         WsTestClient k1 = subscribed("K1");
         long s = openSession();

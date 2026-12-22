@@ -7,13 +7,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import restaurant_pos.table.TableDtos.SessionSummary;
 
-/** 用餐紀錄 API（合約 getSessionQr、updateGuestCount、setServiceCharge、listPendingRecheckout）。 */
+/** 用餐紀錄 API（合約 getSessionQr、updateGuestCount、setServiceCharge、listPendingRecheckout、moveSession）。 */
 @RestController
 @RequestMapping("/api/pos/sessions")
 public class TableSessionController {
@@ -22,6 +23,9 @@ public class TableSessionController {
     }
 
     public record ServiceChargeRequest(Boolean enabled) {
+    }
+
+    public record MoveSessionRequest(Long tableId) {
     }
 
     private final TableSessionService sessions;
@@ -45,6 +49,12 @@ public class TableSessionController {
     @PatchMapping("/{sessionId}/guest-count")
     public SessionSummary guestCount(@PathVariable long sessionId, @RequestBody GuestCountRequest request) {
         return sessions.updateGuestCount(sessionId, request.guestCount());
+    }
+
+    /** 換桌（卡 16.7）：換到另一張空桌，免 PIN。 */
+    @PostMapping("/{sessionId}/move")
+    public SessionSummary move(@PathVariable long sessionId, @RequestBody MoveSessionRequest request) {
+        return sessions.move(sessionId, request.tableId());
     }
 
     @PutMapping("/{sessionId}/service-charge")
