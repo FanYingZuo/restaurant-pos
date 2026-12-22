@@ -27,7 +27,7 @@
 | 按「上班」 | `clockIn` POST /api/staff/clock-in | `pin` | 同上 |
 | 按「下班」 | `clockOut` POST /api/staff/clock-out | `pin` | 同上 |
 
-**錯誤提示**：`ALREADY_CLOCKED_IN`（已在上班中）、`CLOCK_TOO_FAST`（請稍候再打卡）、`PIN_LOCKED`、`INVALID_PIN`。
+**錯誤提示**：`ALREADY_CLOCKED_IN`（已在上班中）、`CLOCK_TOO_FAST`（連續打同一種卡太快，請稍候再打卡；上班後馬上下班不會出現）、`PIN_LOCKED`、`INVALID_PIN`。
 **警告顯示**：`MISSING_CLOCK_IN`（沒上班就下班：本次不計工時）、`MISSING_CLOCK_OUT`（前一營業日忘記下班：該班不計工時）。
 
 ## P2 桌位看板

@@ -22,7 +22,7 @@
       tags: [staff]
       operationId: clockIn
       summary: 上班打卡（PIN）
-      description: 兩次打卡至少間隔 60 秒；上班中不能再上班。前一營業日忘記下班 → 該班記為「下班未打卡」，不計工時、不擋今天打卡。
+      description: 上一次打卡是同一種（上班或下班）且在 60 秒內 → `CLOCK_TOO_FAST`；不同種不受限（1.6.0 起，原為兩次打卡至少間隔 60 秒）。上班中不能再上班。前一營業日忘記下班 → 該班記為「下班未打卡」，不計工時、不擋今天打卡。
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PinRequest'}}}
@@ -38,7 +38,7 @@
       tags: [staff]
       operationId: clockOut
       summary: 下班打卡（PIN）
-      description: 沒上班就下班 → 另記一筆「上班未打卡」班次，不計工時。分鐘數無條件捨去。
+      description: 上一次打卡是同一種（上班或下班）且在 60 秒內 → `CLOCK_TOO_FAST`；不同種不受限（1.6.0 起，原為兩次打卡至少間隔 60 秒）。沒上班就下班 → 另記一筆「上班未打卡」班次，不計工時。分鐘數無條件捨去。
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PinRequest'}}}

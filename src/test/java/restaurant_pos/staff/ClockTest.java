@@ -87,18 +87,57 @@ class ClockTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM work_shift", Integer.class)).isZero();
     }
 
-    // ---- 間隔 60 秒 ----
+    // ---- 間隔 60 秒：只擋連續打同一種卡（卡 16.4，待決 #34 改了規則，原「兩次打卡至少間隔 60 秒」的測試依新規則改寫） ----
+
+    private int shiftCount() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM work_shift", Integer.class);
+    }
 
     @Test
-    void 兩次打卡至少間隔60秒() throws Exception {
+    void 上班後馬上下班可以() throws Exception {
         clock.set(taipei("2026-03-02T09:00:00"));
         act("clock-in", "1234");
+        clock.advance(Duration.ofSeconds(5));
+        assertThat(code(act("clock-out", "1234"))).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM work_shift WHERE clock_in_at IS NOT NULL AND clock_out_at IS NOT NULL",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void 下班後60秒內再按下班回CLOCK_TOO_FAST_不另記上班未打卡() throws Exception {
+        clock.set(taipei("2026-03-02T09:00:00"));
+        act("clock-in", "1234");
+        clock.advance(Duration.ofHours(8));
+        act("clock-out", "1234");
         clock.advance(Duration.ofSeconds(59));
         MvcResult tooFast = act("clock-out", "1234");
         assertThat(code(tooFast)).isEqualTo(429);
         assertThat(errorCode(tooFast)).isEqualTo("CLOCK_TOO_FAST");
-        clock.advance(Duration.ofSeconds(1)); // 剛好 60 秒
+        assertThat(shiftCount()).isEqualTo(1);
+        clock.advance(Duration.ofSeconds(1)); // 剛好 60 秒：依規則另記「上班未打卡」
         assertThat(code(act("clock-out", "1234"))).isEqualTo(200);
+        assertThat(shiftCount()).isEqualTo(2);
+    }
+
+    @Test
+    void 上班後60秒內再按上班回CLOCK_TOO_FAST() throws Exception {
+        clock.set(taipei("2026-03-02T09:00:00"));
+        act("clock-in", "1234");
+        clock.advance(Duration.ofSeconds(30));
+        MvcResult tooFast = act("clock-in", "1234");
+        assertThat(code(tooFast)).isEqualTo(429);
+        assertThat(errorCode(tooFast)).isEqualTo("CLOCK_TOO_FAST");
+    }
+
+    @Test
+    void 按錯下班後馬上重新上班可以() throws Exception {
+        clock.set(taipei("2026-03-02T09:00:00"));
+        act("clock-in", "1234");
+        clock.advance(Duration.ofSeconds(10));
+        act("clock-out", "1234"); // 按錯
+        clock.advance(Duration.ofSeconds(10)); // 距離上一次上班只有 20 秒，但上一次打卡是下班
+        assertThat(code(act("clock-in", "1234"))).isEqualTo(200);
+        assertThat(shiftCount()).isEqualTo(2);
     }
 
     @Test
@@ -106,7 +145,11 @@ class ClockTest extends AbstractIntegrationTest {
         jdbc.update("INSERT INTO app_setting (setting_key, setting_value, updated_at) VALUES ('clock.min.interval.seconds', '10', NOW(6))");
         clock.set(taipei("2026-03-02T09:00:00"));
         act("clock-in", "1234");
-        clock.advance(Duration.ofSeconds(10));
+        clock.advance(Duration.ofMinutes(5));
+        act("clock-out", "1234");
+        clock.advance(Duration.ofSeconds(9));
+        assertThat(errorCode(act("clock-out", "1234"))).isEqualTo("CLOCK_TOO_FAST");
+        clock.advance(Duration.ofSeconds(1));
         assertThat(code(act("clock-out", "1234"))).isEqualTo(200);
     }
 

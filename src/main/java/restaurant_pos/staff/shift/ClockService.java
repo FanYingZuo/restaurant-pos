@@ -28,7 +28,8 @@ import restaurant_pos.staff.shift.ShiftDtos.ShiftRecord;
 /**
  * 打卡（S2）：
  * <ul>
- *   <li>兩次打卡至少間隔 60 秒（設定 clock.min.interval.seconds）；上班中不能再上班。</li>
+ *   <li>上一次打卡是同一種（上班或下班）且在 60 秒內（設定 clock.min.interval.seconds）→ 打卡太快；
+ *       不同種不受限，上班後馬上下班可以（卡 16.4，待決 #34）。上班中不能再上班。</li>
  *   <li>沒上班就下班 → 另記「上班未打卡」班次，不計工時。</li>
  *   <li>前一營業日忘記下班 → 該班「下班未打卡」（查詢時判斷），不計工時、不擋今天打卡。</li>
  *   <li>分鐘數無條件捨去；查詢狀態只驗 PIN、不打卡、不受間隔限制。</li>
@@ -75,7 +76,7 @@ public class ClockService {
         Employee employee = lockActive(employeeId);
         Instant now = time.now();
         LocalDate today = time.businessDateOf(now);
-        checkInterval(employee.getId(), now);
+        checkInterval(employee.getId(), now, true);
         if (findOnDuty(employee.getId(), today).isPresent()) {
             throw new ApiException(ErrorCode.ALREADY_CLOCKED_IN);
         }
@@ -87,7 +88,7 @@ public class ClockService {
         Employee employee = lockActive(employeeId);
         Instant now = time.now();
         LocalDate today = time.businessDateOf(now);
-        checkInterval(employee.getId(), now);
+        checkInterval(employee.getId(), now, false);
         Optional<WorkShift> onDuty = findOnDuty(employee.getId(), today);
         if (onDuty.isPresent()) {
             onDuty.get().clockOut(now);
@@ -137,11 +138,13 @@ public class ClockService {
         return employee;
     }
 
-    private void checkInterval(Long employeeId, Instant now) {
+    /** 只擋連續打同一種卡：上一次打卡（最近的上班或下班；同時間算下班）是同一種且在間隔內。 */
+    private void checkInterval(Long employeeId, Instant now, boolean clockingIn) {
         Instant lastIn = shifts.maxClockIn(employeeId).orElse(null);
         Instant lastOut = shifts.maxClockOut(employeeId).orElse(null);
-        Instant last = lastIn == null ? lastOut : (lastOut == null || lastIn.isAfter(lastOut) ? lastIn : lastOut);
-        if (last == null) {
+        boolean lastWasIn = lastIn != null && (lastOut == null || lastIn.isAfter(lastOut));
+        Instant last = lastWasIn ? lastIn : lastOut;
+        if (last == null || lastWasIn != clockingIn) {
             return;
         }
         int seconds = settings.getPositiveInt(Setting.CLOCK_MIN_INTERVAL_SECONDS);
