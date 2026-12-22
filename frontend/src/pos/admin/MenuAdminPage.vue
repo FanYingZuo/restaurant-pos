@@ -2,6 +2,7 @@
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { DEVICE_APP } from '../../shared/device/deviceApp'
 import ErrorNotice from '../../shared/ui/ErrorNotice.vue'
+import { moveIdTo, useDragSort } from '../../shared/ui/dragSort'
 import type { AdminOutcome } from './admin'
 import {
   createMenuAdminFlow,
@@ -94,6 +95,18 @@ function moveCategory(id: number, delta: -1 | 1) {
   if (ids) void run(() => flow.reorderCategories(ids), '已調整分類順序')
 }
 
+// 拖曳排序（卡 16.6，待決 #35）：放開後送出整串新順序，與上移／下移用同一個 API
+const categoryDrag = useDragSort('categories', (id, targetId) => {
+  const ids = moveIdTo(categories.value.map((category) => category.id), id, targetId)
+  if (ids) void run(() => flow.reorderCategories(ids), '已調整分類順序')
+})
+
+/** 拖曳中的項目變淡；指到的目標加底色（指回自己不算）。 */
+const dragClass = (drag: ReturnType<typeof useDragSort>, id: number) => ({
+  dragging: drag.dragging === id,
+  over: drag.dragging !== null && drag.dragging !== id && drag.over === id,
+})
+
 // ---- 品項 ----
 const newItem = reactive({ name: '', price: '', station: 'K1' as Station, active: false })
 const newItemInput = computed(() => {
@@ -116,6 +129,12 @@ function moveItem(category: AdminCategory, id: number, delta: -1 | 1) {
   const ids = moveId(category.items.map((item) => item.id), id, delta)
   if (ids) void run(() => flow.reorderItems(category.id, ids), '已調整品項順序')
 }
+
+const itemDrag = useDragSort('items', (id, targetId) => {
+  const category = selected.value
+  const ids = category && moveIdTo(category.items.map((item) => item.id), id, targetId)
+  if (category && ids) void run(() => flow.reorderItems(category.id, ids), '已調整品項順序')
+})
 
 const statusText = (category: AdminCategory, item: AdminItem) => {
   const reasons = unsellableReasons(category, item)
@@ -159,7 +178,25 @@ function closeEditor() {
       <aside>
         <h3>分類</h3>
         <ul class="categories">
-          <li v-for="(category, index) in categories" :key="category.id" :class="{ current: category.id === selectedId }">
+          <li
+            v-for="(category, index) in categories"
+            :key="category.id"
+            :class="{ current: category.id === selectedId, ...dragClass(categoryDrag, category.id) }"
+            data-sort-list="categories"
+            :data-sort-id="category.id"
+          >
+            <button
+              type="button"
+              class="handle"
+              :aria-label="`拖曳排序 ${category.name}`"
+              :disabled="state.busy"
+              @pointerdown="categoryDrag.down($event, category.id)"
+              @pointermove="categoryDrag.move"
+              @pointerup="categoryDrag.up"
+              @pointercancel="categoryDrag.cancel"
+            >
+              ≡
+            </button>
             <button type="button" class="pick" @click="select(category.id)">
               {{ category.name }}
               <small>{{ category.active ? '' : '（下架）' }}{{ category.items.length }} 項</small>
@@ -224,8 +261,26 @@ function closeEditor() {
               <tr><th>順序</th><th>圖片</th><th>名稱</th><th>價格</th><th>站別</th><th>狀態</th><th></th></tr>
             </thead>
             <tbody>
-              <tr v-for="(item, index) in selected.items" :key="item.id" :class="{ off: !item.sellable }">
+              <tr
+                v-for="(item, index) in selected.items"
+                :key="item.id"
+                :class="{ off: !item.sellable, ...dragClass(itemDrag, item.id) }"
+                data-sort-list="items"
+                :data-sort-id="item.id"
+              >
                 <td class="nowrap">
+                  <button
+                    type="button"
+                    class="handle"
+                    :aria-label="`拖曳排序 ${item.name}`"
+                    :disabled="state.busy"
+                    @pointerdown="itemDrag.down($event, item.id)"
+                    @pointermove="itemDrag.move"
+                    @pointerup="itemDrag.up"
+                    @pointercancel="itemDrag.cancel"
+                  >
+                    ≡
+                  </button>
                   <button
                     type="button"
                     :aria-label="`上移 ${item.name}`"
@@ -379,6 +434,19 @@ td {
 }
 tr.off td {
   color: #777;
+}
+/* 拖曳排序（卡 16.6）：把手不讓瀏覽器拿去捲動或選字 */
+.handle {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.dragging {
+  opacity: 0.5;
+}
+li.over,
+tr.over td {
+  background: #e3f2fd;
 }
 .nowrap {
   white-space: nowrap;

@@ -164,8 +164,8 @@
 | 操作 | API |
 | --- | --- |
 | 載入 | `getMenuTree` |
-| 分類新增／修改（含上下架）／刪除／排序 | `createCategory`、`updateCategory`、`deleteCategory`、`reorderCategories` |
-| 品項新增／修改（含改價、上下架）／刪除／排序 | `createItem`、`updateItem`、`deleteItem`、`reorderItems` |
+| 分類新增／修改（含上下架）／刪除／排序（拖曳「≡」或上移／下移，卡 16.6） | `createCategory`、`updateCategory`、`deleteCategory`、`reorderCategories` |
+| 品項新增／修改（含改價、上下架）／刪除／排序（拖曳「≡」或上移／下移，卡 16.6） | `createItem`、`updateItem`、`deleteItem`、`reorderItems` |
 | 售完／恢復 | `markItemSoldOut`、`clearItemSoldOut` |
 | 選項群組 | `createModifierGroup`、`updateModifierGroup`、`deleteModifierGroup`、`reorderModifierGroups` |
 | 選項 | `createModifier`、`updateModifier`、`deleteModifier`、`reorderModifiers` |
