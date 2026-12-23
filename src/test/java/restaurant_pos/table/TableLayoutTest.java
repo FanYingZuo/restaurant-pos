@@ -10,9 +10,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
 import restaurant_pos.shared.security.DeviceType;
 import restaurant_pos.shared.security.UnlockFunction;
+import restaurant_pos.support.HeldWrite;
 
 /** 卡 4.1：桌位 CRUD（TABLE_LAYOUT）（01-PLAN S4）。 */
 class TableLayoutTest extends TableTestBase {
@@ -235,5 +238,38 @@ class TableLayoutTest extends TableTestBase {
         list.get(0).fieldNames().forEachRemaining(fields::add);
         assertThat(fields).containsExactlyInAnyOrder("id", "tableNo", "capacity", "shape", "width", "height", "x", "y",
                 "area", "inUse", "session");
+    }
+
+    // ---- 併發：桌號唯一（抓 bug 迴圈 #1：檢查桌號時沒上鎖，兩台同時新增或改名會留下兩張同桌號） ----
+
+    @Autowired
+    private TransactionTemplate tx;
+
+    private int liveCount(String lowerTableNo) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM dining_table WHERE deleted_at IS NULL AND LOWER(TRIM(table_no)) = ?",
+                Integer.class, lowerTableNo);
+    }
+
+    @Test
+    void 另一台正在新增同桌號時_新增要等它完成並回桌號重複() throws Exception {
+        MvcResult r = HeldWrite.whileUncommitted(tx,
+                () -> jdbc.update("INSERT INTO dining_table (table_no, capacity, shape, width, height, x, y, area, created_at) "
+                        + "VALUES ('A1', 4, 'SQUARE', 64, 64, 0, 0, '', NOW(6))"),
+                () -> create(json("a1", 4, "SQUARE", 64, 64, 100, 0, null)));
+        assertThat(status(r)).isEqualTo(409);
+        assertThat(errorCode(r)).isEqualTo("TABLE_NO_DUPLICATE");
+        assertThat(liveCount("a1")).isEqualTo(1);
+    }
+
+    @Test
+    void 另一台正在把別桌改成同桌號時_改名要等它完成並回桌號重複() throws Exception {
+        long b = table("B1");
+        long c = table("C1");
+        MvcResult r = HeldWrite.whileUncommitted(tx,
+                () -> jdbc.update("UPDATE dining_table SET table_no = 'A1' WHERE id = ?", b),
+                () -> layout(patch("/api/pos/tables/" + c), "{\"tableNo\":\"a1\"}"));
+        assertThat(status(r)).isEqualTo(409);
+        assertThat(errorCode(r)).isEqualTo("TABLE_NO_DUPLICATE");
+        assertThat(liveCount("a1")).isEqualTo(1);
     }
 }

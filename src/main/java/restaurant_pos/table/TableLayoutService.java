@@ -62,7 +62,7 @@ public class TableLayoutService {
     public TableLayoutDto create(Layout request) {
         Layout valid = validate(request, null);
         return tx.execute(status -> {
-            requireUniqueNo(valid.tableNo(), null);
+            requireUniqueNo(tables.lockAllLive(), valid.tableNo(), null);
             DiningTable saved = tables.saveAndFlush(new DiningTable(valid.tableNo(), valid.capacity(), valid.shape(),
                     valid.width(), valid.height(), valid.x(), valid.y(), valid.area(), time.now()));
             return TableLayoutDto.of(saved);
@@ -75,6 +75,8 @@ public class TableLayoutService {
             throw new ApiException(ErrorCode.VALIDATION_ERROR);
         }
         return tx.execute(status -> {
+            // 改桌號時先鎖住全部未刪除桌位（含這一張）再比對；沒改桌號就不用比對（鎖順序：全部桌位依編號）
+            List<DiningTable> live = patch.tableNo() == null ? List.of() : tables.lockAllLive();
             DiningTable table = tables.lockLiveById(id).orElseThrow(() -> new ApiException(ErrorCode.TABLE_NOT_FOUND));
             Layout merged = validate(new Layout(
                     patch.tableNo() != null ? patch.tableNo() : table.getTableNo(),
@@ -88,7 +90,7 @@ public class TableLayoutService {
             if (sessions.findOccupying(id).isPresent()) {
                 throw new ApiException(ErrorCode.TABLE_OCCUPIED);
             }
-            requireUniqueNo(merged.tableNo(), id);
+            requireUniqueNo(live, merged.tableNo(), id);
             table.update(merged.tableNo(), merged.capacity(), merged.shape(), merged.width(), merged.height(),
                     merged.x(), merged.y(), merged.area());
             return TableLayoutDto.of(tables.saveAndFlush(table));
@@ -125,10 +127,10 @@ public class TableLayoutService {
         return new Layout(no, r.capacity(), r.shape(), r.width(), r.height(), r.x(), r.y(), area);
     }
 
-    /** 桌號不分大小寫、去空白後唯一（只比對未刪除的桌位）。 */
-    private void requireUniqueNo(String tableNo, Long selfId) {
+    /** 桌號不分大小寫、去空白後唯一（只比對未刪除的桌位；清單由呼叫者以 lockAllLive 鎖住後取得）。 */
+    private static void requireUniqueNo(List<DiningTable> live, String tableNo, Long selfId) {
         String key = tableNo.trim().toLowerCase(Locale.ROOT);
-        boolean duplicate = tables.findAllLive().stream()
+        boolean duplicate = live.stream()
                 .anyMatch(t -> !t.getId().equals(selfId) && t.getTableNo().trim().toLowerCase(Locale.ROOT).equals(key));
         if (duplicate) {
             throw new ApiException(ErrorCode.TABLE_NO_DUPLICATE);
