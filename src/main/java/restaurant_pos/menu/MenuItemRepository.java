@@ -25,6 +25,11 @@ public interface MenuItemRepository extends JpaRepository<MenuItem, Long> {
             + "ORDER BY i.displayOrder, i.id")
     List<MenuItem> findLiveByCategory(@Param("categoryId") Long categoryId);
 
+    /** 鎖住分類下全部未刪除品項（依編號）：排序寫回前先鎖，才不會用舊資料蓋掉同時進行的修改（抓 bug 迴圈 #2）。呼叫者已先鎖分類。 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM MenuItem i WHERE i.categoryId = :categoryId AND i.deletedAt IS NULL ORDER BY i.id")
+    List<MenuItem> lockLiveByCategory(@Param("categoryId") Long categoryId);
+
     @Query("SELECT COUNT(i) FROM MenuItem i WHERE i.categoryId = :categoryId AND i.deletedAt IS NULL")
     long countLiveByCategory(@Param("categoryId") Long categoryId);
 

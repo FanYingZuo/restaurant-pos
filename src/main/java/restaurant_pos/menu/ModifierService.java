@@ -103,7 +103,7 @@ public class ModifierService {
         }
         tx.executeWithoutResult(status -> {
             items.lockLiveById(itemId).orElseThrow(() -> new ApiException(ErrorCode.MENU_ITEM_NOT_FOUND));
-            List<ModifierGroup> existing = groups.findLiveByItem(itemId);
+            List<ModifierGroup> existing = groups.lockLiveByItem(itemId);
             MenuRules.requireExactSet(ids, existing.stream().map(ModifierGroup::getId).toList());
             Map<Long, ModifierGroup> byId = new HashMap<>();
             existing.forEach(g -> byId.put(g.getId(), g));
@@ -164,7 +164,7 @@ public class ModifierService {
         }
         tx.executeWithoutResult(status -> {
             groups.lockLiveById(groupId).orElseThrow(() -> new ApiException(ErrorCode.MODIFIER_GROUP_NOT_FOUND));
-            List<Modifier> existing = modifiers.findLiveByGroup(groupId);
+            List<Modifier> existing = modifiers.lockLiveByGroup(groupId);
             MenuRules.requireExactSet(ids, existing.stream().map(Modifier::getId).toList());
             Map<Long, Modifier> byId = new HashMap<>();
             existing.forEach(m -> byId.put(m.getId(), m));

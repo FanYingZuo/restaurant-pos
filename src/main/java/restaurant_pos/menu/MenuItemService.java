@@ -125,7 +125,7 @@ public class MenuItemService {
         }
         tx.executeWithoutResult(status -> {
             categories.lockLiveById(categoryId).orElseThrow(() -> new ApiException(ErrorCode.MENU_CATEGORY_NOT_FOUND));
-            List<MenuItem> existing = items.findLiveByCategory(categoryId);
+            List<MenuItem> existing = items.lockLiveByCategory(categoryId);
             MenuRules.requireExactSet(ids, existing.stream().map(MenuItem::getId).toList());
             Map<Long, MenuItem> byId = new HashMap<>();
             existing.forEach(i -> byId.put(i.getId(), i));

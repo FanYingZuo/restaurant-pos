@@ -19,6 +19,11 @@ public interface ModifierGroupRepository extends JpaRepository<ModifierGroup, Lo
             + "ORDER BY g.displayOrder, g.id")
     List<ModifierGroup> findLiveByItem(@Param("itemId") Long itemId);
 
+    /** 鎖住品項下全部未刪除選項群組（依編號）：排序寫回前先鎖，才不會用舊資料蓋掉同時進行的修改（抓 bug 迴圈 #2）。呼叫者已先鎖品項。 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM ModifierGroup g WHERE g.menuItemId = :itemId AND g.deletedAt IS NULL ORDER BY g.id")
+    List<ModifierGroup> lockLiveByItem(@Param("itemId") Long itemId);
+
     @Query("SELECT g FROM ModifierGroup g WHERE g.id = :id AND g.deletedAt IS NULL")
     Optional<ModifierGroup> findLiveById(@Param("id") Long id);
 
