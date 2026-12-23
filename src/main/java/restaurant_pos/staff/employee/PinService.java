@@ -2,6 +2,7 @@ package restaurant_pos.staff.employee;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import restaurant_pos.shared.audit.AuditEntry;
@@ -48,19 +49,27 @@ public class PinService implements PinVerifier {
             throw new ApiException(ErrorCode.VALIDATION_ERROR);
         }
         String key = DeviceContext.current().map(d -> String.valueOf(d.deviceId())).orElse(NO_DEVICE_KEY);
-        if (limiter.isLocked(key)) {
+        // 先佔名額再查：同時送出的請求最多只會檢查上限次數，其餘當作被鎖（抓 bug 迴圈 #7）
+        if (!limiter.tryBegin(key)) {
             throw new ApiException(ErrorCode.PIN_LOCKED);
         }
-        return employees.findActiveByPinHash(hasher.pin(pin))
-                .map(e -> new VerifiedEmployee(e.getId(), e.getName(), e.isManager()))
-                .orElseGet(() -> {
-                    boolean lockedNow = limiter.recordFailure(key);
-                    if (lockedNow) {
-                        audit.recordInNewTransaction(AuditEntry.of("PIN_LOCKED", "device",
-                                DeviceContext.current().map(d -> d.deviceId()).orElse(null)));
-                    }
-                    throw new ApiException(ErrorCode.INVALID_PIN);
-                });
+        Optional<Employee> found;
+        try {
+            found = employees.findActiveByPinHash(hasher.pin(pin));
+        } catch (RuntimeException | Error e) {
+            limiter.finish(key, false); // 查詢本身出錯不算猜錯；一定要歸還名額，否則漏還 5 次就一直鎖住
+            throw e;
+        }
+        if (found.isPresent()) {
+            limiter.finish(key, false);
+            Employee e = found.get();
+            return new VerifiedEmployee(e.getId(), e.getName(), e.isManager());
+        }
+        if (limiter.finish(key, true)) {
+            audit.recordInNewTransaction(AuditEntry.of("PIN_LOCKED", "device",
+                    DeviceContext.current().map(d -> d.deviceId()).orElse(null)));
+        }
+        throw new ApiException(ErrorCode.INVALID_PIN);
     }
 
     /** 清除防暴力狀態（模擬重啟與測試用）。 */

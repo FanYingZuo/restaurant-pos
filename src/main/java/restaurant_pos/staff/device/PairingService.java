@@ -109,15 +109,23 @@ public class PairingService {
     /** 以配對碼換取憑證。{@code clientIp} 用於防暴力，不寫入任何紀錄。 */
     @Transactional
     public Paired pair(String rawCode, String clientIp) {
-        if (limiter.isLocked(clientIp)) {
+        // 先佔名額再查：同時送出的請求最多只會檢查上限次數，其餘當作被鎖（抓 bug 迴圈 #7）
+        if (!limiter.tryBegin(clientIp)) {
             throw new ApiException(ErrorCode.PAIRING_LOCKED);
         }
         String code = rawCode == null ? "" : rawCode.trim().toUpperCase();
-        Optional<Device> found = devices.lockByPairingCodeHash(hasher.pairingCode(code));
+        Optional<Device> found;
+        try {
+            found = devices.lockByPairingCodeHash(hasher.pairingCode(code));
+        } catch (RuntimeException | Error e) {
+            limiter.finish(clientIp, false); // 查詢本身出錯不算猜錯；一定要歸還名額
+            throw e;
+        }
         Instant now = time.now();
-        if (found.isEmpty() || found.get().getPairingExpiresAt() == null
-                || !found.get().getPairingExpiresAt().isAfter(now)) {
-            limiter.recordFailure(clientIp);
+        boolean valid = found.isPresent() && found.get().getPairingExpiresAt() != null
+                && found.get().getPairingExpiresAt().isAfter(now);
+        limiter.finish(clientIp, !valid);
+        if (!valid) {
             throw new ApiException(ErrorCode.PAIRING_CODE_INVALID);
         }
         Device device = found.get();
