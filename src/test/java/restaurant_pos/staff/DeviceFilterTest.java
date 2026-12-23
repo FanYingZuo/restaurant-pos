@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -101,6 +102,25 @@ class DeviceFilterTest extends AbstractIntegrationTest {
             mvc.perform(get(path).header("X-Device-Token", kds.token()))
                     .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("DEVICE_TYPE_FORBIDDEN"));
         }
+    }
+
+    // ---- 路徑編碼（抓 bug 迴圈 #6：過濾器比對未解碼的網址，Spring MVC 卻解碼後找 API，編碼過的路徑會繞過驗證） ----
+
+    @Test
+    void 路徑字母編碼過也是店內路徑_沒有憑證回401() throws Exception {
+        // %70＝p、%73＝s、%6B＝k：Spring MVC 解碼後仍交給 /api/pos、/api/staff、/api/kds 的 API
+        for (String path : List.of("/api/%70os/tables", "/api/%73taff/test-ping", "/api/%6Bds/test-ping",
+                "/%61pi/pos/tables")) {
+            mvc.perform(get(URI.create(path))).andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("DEVICE_TOKEN_INVALID"));
+        }
+    }
+
+    @Test
+    void KDS憑證不能用編碼過的路徑呼叫POS_API() throws Exception {
+        TestDevice kds = registerDevice(DeviceType.KDS);
+        mvc.perform(get(URI.create("/api/%70os/tables")).header("X-Device-Token", kds.token()))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("DEVICE_TYPE_FORBIDDEN"));
     }
 
     @Test

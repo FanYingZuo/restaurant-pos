@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 import restaurant_pos.shared.error.ErrorCode;
 
 /**
@@ -17,6 +18,9 @@ import restaurant_pos.shared.error.ErrorCode;
  *   <li>裝置類型不符 → 403 DEVICE_TYPE_FORBIDDEN：/api/pos、/api/staff 只限 POS；/api/kds 只限 KDS（S1 決定 #11）</li>
  * </ul>
  * 本類別刻意不是 Spring Bean，由 SecurityConfig 建立並加入安全過濾鏈，避免被重複註冊。
+ *
+ * <p>路徑用解碼後的應用程式內路徑判斷（與 Spring MVC 找 API 時相同）：未解碼的網址比對會讓 {@code /api/%70os/...}
+ * 這種編碼過的路徑繞過驗證，卻仍被交給 /api/pos 的 API（抓 bug 迴圈 #6）。
  */
 public class DeviceTokenFilter extends OncePerRequestFilter {
 
@@ -34,7 +38,12 @@ public class DeviceTokenFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return requiredType(request.getRequestURI()) == null;
+        return requiredType(pathOf(request)) == null;
+    }
+
+    /** 解碼、去掉分號參數、去掉 context path 之後的路徑。 */
+    private static String pathOf(HttpServletRequest request) {
+        return UrlPathHelper.defaultInstance.getPathWithinApplication(request);
     }
 
     private static DeviceType requiredType(String path) {
@@ -64,7 +73,7 @@ public class DeviceTokenFilter extends OncePerRequestFilter {
             errorWriter.write(response, ErrorCode.DEVICE_TOKEN_INVALID);
             return;
         }
-        if (principal.get().type() != requiredType(request.getRequestURI())) {
+        if (principal.get().type() != requiredType(pathOf(request))) {
             errorWriter.write(response, ErrorCode.DEVICE_TYPE_FORBIDDEN);
             return;
         }
