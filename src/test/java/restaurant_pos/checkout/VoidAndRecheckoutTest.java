@@ -187,6 +187,19 @@ class VoidAndRecheckoutTest extends CheckoutTestBase {
         assertThat(body(call(get("/api/pos/sessions/pending-recheckout")))).isEmpty();
     }
 
+    @Test
+    void 待重新結帳_結帳完成後不再標記待重新結帳() throws Exception {
+        // 抓 bug 迴圈 #3：結束用餐時沒清掉「待重新結帳」，已結束的用餐紀錄仍回 pendingRecheckout = true
+        pendingRecheckout();
+        payInFull(body(startCheckout(session)).get("id").asLong());
+        assertThat(sessionStatus(session)).isEqualTo("CLOSED");
+        JsonNode summary = body(call(get("/api/pos/sessions/" + session))).get("session");
+        assertThat(summary.get("status").asText()).isEqualTo("CLOSED");
+        assertThat(summary.get("pendingRecheckout").asBoolean()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT pending_recheckout FROM table_session WHERE id = ?", Boolean.class, session))
+                .isFalse();
+    }
+
     // ---- 7.8 結束不收費 ----
 
     @Test

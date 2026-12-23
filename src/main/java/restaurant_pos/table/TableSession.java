@@ -154,6 +154,7 @@ public class TableSession {
         this.status = SessionStatus.CLOSED;
         this.occupyingTableId = null;
         this.checkoutInProgress = false;
+        this.pendingRecheckout = false; // 重新結帳完成就不再是待重新結帳（抓 bug 迴圈 #3）
         this.closedAt = now;
     }
 
